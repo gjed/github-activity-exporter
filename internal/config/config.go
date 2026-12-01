@@ -125,9 +125,10 @@ type TargetCollection struct {
 	// batch of repos) the target runs at once, 1 to MaxConcurrency. nil
 	// in the file; Load sets it to the top-level collection.concurrency.
 	Concurrency *int `mapstructure:"concurrency"`
-	// PRAuthor adds the github.pr.author attribute to the PR size and close
-	// duration histograms. nil in the file; Load sets it to the top-level
-	// collection.pr_author.
+	// PRAuthor adds the github.pr.author attribute to github.pr.count, the PR
+	// created, merged, closed and automerged counters and the PR size and
+	// close duration histograms. nil in the file; Load sets it to the
+	// top-level collection.pr_author.
 	PRAuthor *bool `mapstructure:"pr_author"`
 }
 

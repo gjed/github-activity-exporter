@@ -79,7 +79,8 @@ type PRCollectorConfig struct {
 	// Tracer records each repo as a github_exporter.repo span under the
 	// context passed to Collect; nil records nothing.
 	Tracer trace.Tracer
-	// PRAuthor adds github.pr.author to the close duration and size
+	// PRAuthor adds github.pr.author to github.pr.count, the created, merged,
+	// closed and automerged counters and the close duration and size
 	// histograms.
 	PRAuthor bool
 }
@@ -279,31 +280,38 @@ func serverSideFilters(cfg config.PRFilters) (labels *[]githubv4.String, states 
 
 // prStats aggregates per-repo PR data for observable instrument callbacks.
 type prStats struct {
-	// countByStateAndLabel: (state, label) → count for pr.count dimension.
+	// countByStateAndLabel: (state, label, author) → count for pr.count dimension.
 	countByStateAndLabel map[stateLabel]int64
+	// authors holds the authors of the open PRs; empty unless PRAuthor.
+	authors map[string]bool
 	// reviewStatusCount: reviewStatus → count of open PRs
 	reviewStatusCount map[string]int64
 	// oldestOpenAge is the age in seconds of the oldest open PR, or 0 if none.
 	oldestOpenAge float64
 }
 
-type stateLabel struct{ state, label string }
+type stateLabel struct{ state, label, author string }
 
 // prEvents holds the PR events of one repo in one event window. They are
 // recorded only once both scans of the repo succeed.
 type prEvents struct {
-	created, merged, closed, automerged int64
+	// byAuthor counts the events per github.pr.author; the key is empty
+	// without PRAuthor and for a deleted account.
+	byAuthor map[string]eventCounts
 	// ended holds the PRs merged or closed in the window.
 	ended []endedPR
 	// counted maps each event counted in this scan to its time.
 	counted map[eventKey]time.Time
 }
 
+// eventCounts is the number of PR events of one author in one event window.
+type eventCounts struct{ created, merged, closed, automerged int64 }
+
 // endedPR is one merged or closed PR, recorded on the histograms.
 type endedPR struct {
 	duration       float64 // seconds from creation to merge or close
 	added, removed int64
-	author         string // GraphQL login; empty when deleted
+	author         string // github.pr.author value, see PRCollector.author
 }
 
 type eventKind uint8
@@ -426,7 +434,7 @@ func (c *PRCollector) Collect(ctx context.Context, target string, repos []discov
 			}
 			continue
 		}
-		c.recordEvents(ctx, target, repo, w.events)
+		c.recordEvents(ctx, target, repo, w.events, w.stats)
 		if w.ok {
 			c.windows[repo.FullName] = nextWindow(w.since, w.counted, w.events.counted)
 		}
@@ -488,6 +496,7 @@ func (c *PRCollector) collectRepo(
 func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStats, error) {
 	stats := prStats{
 		countByStateAndLabel: make(map[stateLabel]int64),
+		authors:              make(map[string]bool),
 		reviewStatusCount:    make(map[string]int64),
 	}
 	if c.skipOpen {
@@ -506,9 +515,13 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 
 		// pr.count: one point per (state, label) pair, plus the state-only
 		// bucket (empty label).
-		stats.countByStateAndLabel[stateLabel{state: state}]++
+		author := c.author(pr)
+		if author != "" {
+			stats.authors[author] = true
+		}
+		stats.countByStateAndLabel[stateLabel{state: state, author: author}]++
 		for _, l := range labels {
-			stats.countByStateAndLabel[stateLabel{state: state, label: l}]++
+			stats.countByStateAndLabel[stateLabel{state: state, label: l, author: author}]++
 		}
 
 		if state == semconv.AttrGitHubPrStateOpen {
@@ -537,7 +550,7 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 // A PR updated while the scan pages jumps to the front, behind the cursor,
 // and is missed; the next scan starts at this one's since and counts it.
 func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since, until time.Time, counted map[eventKey]time.Time) (prEvents, error) {
-	ev := prEvents{counted: make(map[eventKey]time.Time)}
+	ev := prEvents{byAuthor: make(map[string]eventCounts), counted: make(map[eventKey]time.Time)}
 	// count reports whether the event at t is in the window and not yet
 	// counted, and marks it counted.
 	count := func(number int, kind eventKind, t *time.Time) bool {
@@ -563,19 +576,24 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 			return cont
 		}
 
+		author := c.author(pr)
+		n := ev.byAuthor[author]
 		if count(pr.Number, eventCreated, &pr.CreatedAt) {
-			ev.created++
+			n.created++
 		}
 		switch {
 		case state == semconv.AttrGitHubPrStateMerged && count(pr.Number, eventMerged, pr.MergedAt):
-			ev.merged++
-			ev.ended = append(ev.ended, ended(pr, *pr.MergedAt))
+			n.merged++
+			ev.ended = append(ev.ended, ended(pr, *pr.MergedAt, author))
 			if !hasApprovedReview(pr.Reviews.Nodes) {
-				ev.automerged++
+				n.automerged++
 			}
 		case state == semconv.AttrGitHubPrStateClosed && count(pr.Number, eventClosed, pr.ClosedAt):
-			ev.closed++
-			ev.ended = append(ev.ended, ended(pr, *pr.ClosedAt))
+			n.closed++
+			ev.ended = append(ev.ended, ended(pr, *pr.ClosedAt, author))
+		}
+		if n != (eventCounts{}) {
+			ev.byAuthor[author] = n
 		}
 		return cont
 	})
@@ -586,16 +604,32 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 }
 
 // ended returns the histogram values of a PR merged or closed at t.
-func ended(pr *prNode, t time.Time) endedPR {
-	e := endedPR{
+func ended(pr *prNode, t time.Time, author string) endedPR {
+	return endedPR{
 		duration: t.Sub(pr.CreatedAt).Seconds(),
 		added:    int64(pr.Additions),
 		removed:  int64(pr.Deletions),
+		author:   author,
 	}
-	if pr.Author != nil {
-		e.author = pr.Author.Login
+}
+
+// author returns the github.pr.author value of a PR: its GraphQL login when
+// PRAuthor is set, else empty, as for a deleted account.
+func (c *PRCollector) author(pr *prNode) string {
+	if !c.cfg.PRAuthor || pr.Author == nil {
+		return ""
 	}
-	return e
+	return pr.Author.Login
+}
+
+// authorAttrs returns base plus github.pr.author, which is left out when
+// author is empty.
+func authorAttrs(base []attribute.KeyValue, author string) metric.MeasurementOption {
+	if author == "" {
+		return metric.WithAttributes(base...)
+	}
+	return metric.WithAttributes(append(base[:len(base):len(base)],
+		attribute.String(semconv.AttrGitHubPrAuthor, author))...)
 }
 
 // paginate runs the PR query with the given states and order, calling visit
@@ -656,26 +690,34 @@ func (c *PRCollector) match(pr *prNode) (state string, labels []string, ok bool)
 
 // recordEvents adds a repo's window events to the counters and histograms.
 // The counters are always added to, even with zero, so their series exist
-// from a repo's first cycle.
-func (c *PRCollector) recordEvents(ctx context.Context, target string, repo discovery.Repo, ev prEvents) {
+// from a repo's first cycle. With PRAuthor that holds for the series without
+// the author and for each author with an open PR in the repo or an event in
+// the window; an author's first event before then creates its series at its
+// own value, which rate() cannot see.
+func (c *PRCollector) recordEvents(ctx context.Context, target string, repo discovery.Repo, ev prEvents, open prStats) {
 	base := []attribute.KeyValue{
 		attribute.String(semconv.AttrExporterTarget, target),
 		attribute.String(semconv.AttrGitHubOrg, repo.Owner),
 		attribute.String(semconv.AttrGitHubRepo, repo.Name),
 	}
-	attrs := metric.WithAttributes(base...)
-	c.created.Add(ctx, ev.created, attrs)
-	c.merged.Add(ctx, ev.merged, attrs)
-	c.closed.Add(ctx, ev.closed, attrs)
-	if ev.automerged > 0 {
-		c.automerged.Add(ctx, ev.automerged, attrs)
+	counts := map[string]eventCounts{"": {}}
+	for author := range open.authors {
+		counts[author] = eventCounts{}
+	}
+	for author, n := range ev.byAuthor {
+		counts[author] = n
+	}
+	for author, n := range counts {
+		attrs := authorAttrs(base, author)
+		c.created.Add(ctx, n.created, attrs)
+		c.merged.Add(ctx, n.merged, attrs)
+		c.closed.Add(ctx, n.closed, attrs)
+		if n.automerged > 0 {
+			c.automerged.Add(ctx, n.automerged, attrs)
+		}
 	}
 	for _, e := range ev.ended {
-		hattrs := attrs
-		if c.cfg.PRAuthor && e.author != "" {
-			hattrs = metric.WithAttributes(append(base[:len(base):len(base)],
-				attribute.String(semconv.AttrGitHubPrAuthor, e.author))...)
-		}
+		hattrs := authorAttrs(base, e.author)
 		c.closeDur.Record(ctx, e.duration, hattrs)
 		c.linesAdded.Record(ctx, e.added, hattrs)
 		c.linesRemoved.Record(ctx, e.removed, hattrs)
@@ -704,7 +746,7 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 				if sl.label != "" {
 					attrs = append(attrs, attribute.String(semconv.AttrGitHubPrLabel, sl.label))
 				}
-				obs.ObserveInt64(c.prCount, cnt, metric.WithAttributes(attrs...))
+				obs.ObserveInt64(c.prCount, cnt, authorAttrs(attrs, sl.author))
 			}
 
 			// pr.age (oldest open)

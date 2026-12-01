@@ -140,14 +140,6 @@ func TestPRCollector_SizeWithAuthor(t *testing.T) {
 			t.Errorf("close.duration{%s} count = %d, want %d", k, got[k], v)
 		}
 	}
-	// The counters never carry the author.
-	for _, name := range []string{semconv.MetricGitHubPrMerged, semconv.MetricGitHubPrClosed, semconv.MetricGitHubPrCreated} {
-		for _, dp := range findGaugeInt(t, rm, name) {
-			if _, ok := dp.Attributes.Value(semconv.AttrGitHubPrAuthor); ok {
-				t.Errorf("%s carries github.pr.author", name)
-			}
-		}
-	}
 }
 
 // A PR seen by two consecutive cycles is recorded once, and the first cycle

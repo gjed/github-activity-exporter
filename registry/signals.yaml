@@ -29,6 +29,8 @@ metrics:
       - ref: github.pr.label
         requirement_level:
           conditionally_required: If the data point counts pull requests carrying a specific label.
+      - ref: github.pr.author
+        requirement_level: opt_in
 
   - name: github.pr.age
     instrument: gauge
@@ -140,6 +142,8 @@ metrics:
         requirement_level: required
       - ref: github.repo
         requirement_level: required
+      - ref: github.pr.author
+        requirement_level: opt_in
 
   - name: github.pr.created
     instrument: counter
@@ -161,6 +165,8 @@ metrics:
         requirement_level: required
       - ref: github.repo
         requirement_level: required
+      - ref: github.pr.author
+        requirement_level: opt_in
 
   - name: github.pr.merged
     instrument: counter
@@ -182,6 +188,8 @@ metrics:
         requirement_level: required
       - ref: github.repo
         requirement_level: required
+      - ref: github.pr.author
+        requirement_level: opt_in
 
   - name: github.pr.closed
     instrument: counter
@@ -204,6 +212,8 @@ metrics:
         requirement_level: required
       - ref: github.repo
         requirement_level: required
+      - ref: github.pr.author
+        requirement_level: opt_in
 
   - name: github.pr.review_status
     instrument: gauge
