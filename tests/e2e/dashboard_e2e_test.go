@@ -95,8 +95,8 @@ const longCollectionInterval = 15 * time.Minute / timeScale
 // TestDashboardContinuity runs the exporter with collection_interval 15m and
 // the default export.interval, both scaled. Every rate() panel of every
 // generated dashboard must have a value at every step of the dashboard's
-// default Min interval, and the cycle counter must change once per cycle, not
-// once per push.
+// default Min interval (a ratio of rates aside), and the cycle counter must
+// change once per cycle, not once per push.
 func TestDashboardContinuity(t *testing.T) {
 	requireDocker(t)
 
@@ -152,7 +152,9 @@ func TestDashboardContinuity(t *testing.T) {
 		t.Run(dt.file, func(t *testing.T) {
 			var checked int
 			for _, pt := range dt.targets {
-				if !strings.Contains(pt.expr, "rate(") || strings.HasPrefix(pt.expr, "histogram_quantile(") {
+				// A ratio of rates (the automerge ratio) has no value in a
+				// window without a merge.
+				if !strings.Contains(pt.expr, "rate(") || strings.HasPrefix(pt.expr, "histogram_quantile(") || strings.Contains(pt.expr, " / ") {
 					continue
 				}
 				checked++

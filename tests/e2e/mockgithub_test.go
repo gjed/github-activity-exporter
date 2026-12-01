@@ -438,9 +438,11 @@ func (m *mockGitHub) dashboard(fullName, createdBy string) map[string]any {
 	}
 }
 
-// recordEventPRs appends one merged and one closed PR created at now. Caller holds m.mu.
+// recordEventPRs appends one merged and one closed PR by a user and one merged
+// PR by the Renovate bot, created at now. Caller holds m.mu.
 func (m *mockGitHub) recordEventPRs(fullName string, now time.Time) {
 	dev := &gqlAuthor{Typename: "User", Login: "dev"}
+	bot := &gqlAuthor{Typename: "Bot", Login: "renovate"}
 	merged := gqlPR{
 		Number: m.nextNumber, State: "MERGED", CreatedAt: now, UpdatedAt: now,
 		MergedAt: &now, ClosedAt: &now, HeadRefName: "feat/e2e", Author: dev,
@@ -451,8 +453,13 @@ func (m *mockGitHub) recordEventPRs(fullName string, now time.Time) {
 		ClosedAt: &now, HeadRefName: "feat/e2e-closed", Author: dev,
 		Additions: 8, Deletions: 2,
 	}
-	m.nextNumber += 2
-	m.eventPRs[fullName] = append(m.eventPRs[fullName], merged, closed)
+	botMerged := gqlPR{
+		Number: m.nextNumber + 2, State: "MERGED", CreatedAt: now, UpdatedAt: now,
+		MergedAt: &now, ClosedAt: &now, HeadRefName: "renovate/e2e", Author: bot,
+		Additions: 6, Deletions: 4,
+	}
+	m.nextNumber += 3
+	m.eventPRs[fullName] = append(m.eventPRs[fullName], merged, closed, botMerged)
 }
 
 // fixturePRs are the open PRs per repo: one approved, one with changes

@@ -3,7 +3,7 @@ templates:
   # refinements carry annotations.prometheus for metrics imported from the
   # OTel semantic conventions. Every own metric is its own refinement; an
   # imported metric is kept only through the refinement that annotates it.
-  # Both dashboards import their macros from _macros.j2, which is not
+  # Every dashboard imports its macros from _macros.j2, which is not
   # rendered on its own.
   - template: dashboard.json.j2
     filter: '.refinements.metrics | map(select(.annotations.prometheus))'
@@ -13,3 +13,11 @@ templates:
     filter: '.refinements.metrics | map(select(.annotations.prometheus))'
     application_mode: single
     file_name: github-activity-exporter.json
+  - template: renovate.json.j2
+    filter: '.refinements.metrics | map(select(.annotations.prometheus))'
+    application_mode: single
+    file_name: github-activity-renovate.json
+  - template: prs.json.j2
+    filter: '.refinements.metrics | map(select(.annotations.prometheus))'
+    application_mode: single
+    file_name: github-activity-prs.json

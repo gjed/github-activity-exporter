@@ -1,0 +1,67 @@
+{#-
+  Renovate dashboard (dashboards/github-activity-renovate.json): the PR flow of
+  the Renovate bot and the Dependency Dashboard queue, the github.pr.* and
+  renovate.* metrics. Macros: _macros.j2.
+
+  The bot variable is a regex over github.pr.author, default renovate (the
+  login the GraphQL API returns for the Renovate app, without [bot]); the
+  chart's dashboard.renovate.bot sets another default, e.g. a self-hosted
+  bot's user login. It is not named author, so that following a link from
+  another dashboard does not replace it with that dashboard's author. The PR
+  panels have no data unless a target sets collection.pr_author. The
+  Dependency Dashboard row has no data unless a target enables
+  renovate_dashboard.
+-#}
+{%- import "_macros.j2" as m -%}
+{%- set st = namespace(x=0, y=0, id=1, used=[]) -%}
+{%- set per_hour = " * 3600" -%}
+{%- set repo = ["github.org", "github.repo"] -%}
+{%- set bot = [["github.pr.author", "=~", "$bot"]] -%}
+{%- set size = ["github.pr.lines.added", "github.pr.lines.removed"] -%}
+{{ m.head() }}
+{{ m.row(st, "Renovate pull requests") }}
+{% call m.panel(st, "Renovate PRs created, merged and closed per hour", m.brief(ctx, ["github.pr.created", "github.pr.merged", "github.pr.closed"]), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.created", "rate", matchers=bot, scale=per_hour), "created") }},
+        {{ m.target("B", m.expr(ctx, st, "github.pr.merged", "rate", matchers=bot, scale=per_hour), "merged") }},
+        {{ m.target("C", m.expr(ctx, st, "github.pr.closed", "rate", matchers=bot, scale=per_hour), "closed") -}}
+{% endcall %}
+{% call m.panel(st, "Open Renovate PRs by state", m.brief(ctx, "github.pr.count"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.count", "sum", by=["github.pr.state"], matchers=[["github.pr.label", "=", ""]] + bot), "{{github.pr.state}}") -}}
+{% endcall %}
+{% call m.panel(st, "Renovate PRs merged per hour by repo", m.brief(ctx, "github.pr.merged"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.merged", "rate", by=repo, matchers=bot, scale=per_hour), "{{github.org}}/{{github.repo}}") -}}
+{% endcall %}
+{% call m.panel(st, "Open Renovate PRs by repo", m.brief(ctx, "github.pr.count"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.count", "sum", by=repo, matchers=[["github.pr.label", "=", ""]] + bot), "{{github.org}}/{{github.repo}}") -}}
+{% endcall %}
+{% call m.panel(st, "Renovate PRs automerged per hour", m.brief(ctx, "github.pr.automerged"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.automerged", "rate", by=repo, matchers=bot, scale=per_hour), "{{github.org}}/{{github.repo}}") -}}
+{% endcall %}
+{% call m.panel(st, "Renovate automerge ratio", m.brief(ctx, ["github.pr.automerged", "github.pr.merged"]), "percentunit") %}
+{{- m.target("A", m.ratio(m.expr(ctx, st, "github.pr.automerged", "rate", matchers=bot), m.expr(ctx, st, "github.pr.merged", "rate", matchers=bot)), "automerged / merged") -}}
+{% endcall %}
+{% call m.panel(st, "Renovate PR close duration", m.brief(ctx, "github.pr.close.duration"), "s") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.close.duration", "quantile", q="0.5", matchers=bot), "p50") }},
+        {{ m.target("B", m.expr(ctx, st, "github.pr.close.duration", "quantile", q="0.9", matchers=bot), "p90") -}}
+{% endcall %}
+{% call m.panel(st, "Renovate PR lines added and removed", m.brief(ctx, size), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.lines.added", "quantile", q="0.5", matchers=bot), "added p50") }},
+        {{ m.target("B", m.expr(ctx, st, "github.pr.lines.added", "quantile", q="0.9", matchers=bot), "added p90") }},
+        {{ m.target("C", m.expr(ctx, st, "github.pr.lines.removed", "quantile", q="0.5", matchers=bot), "removed p50") }},
+        {{ m.target("D", m.expr(ctx, st, "github.pr.lines.removed", "quantile", q="0.9", matchers=bot), "removed p90") -}}
+{% endcall %}
+{{ m.row(st, "Dependency Dashboard") }}
+{% call m.panel(st, "Renovate queue by section", m.brief(ctx, "renovate.dashboard.queue"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "renovate.dashboard.queue", "sum", by=["github.org", "github.repo", "renovate.dashboard.section"]), "{{github.org}}/{{github.repo}} {{renovate.dashboard.section}}") -}}
+{% endcall %}
+{% call m.panel(st, "Dependency Dashboard parse errors", m.brief(ctx, "renovate.dashboard.parse_error"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "renovate.dashboard.parse_error", "max", by=repo), "{{github.org}}/{{github.repo}}") -}}
+{% endcall %}
+{#- Scope: the GitHub PR and Renovate data only. -#}
+{%- for name in st.used -%}
+{%- if not (name is startingwith("github.pr.") or name is startingwith("renovate.")) %}{{ dashboard_metric_out_of_scope(name) }}{% endif -%}
+{%- endfor %}
+{% call m.tail("GitHub Activity Renovate", "github-activity-renovate", ["github", "renovate", "generated"]) -%}
+{{ m.github_variables(ctx, st) }},
+{{ m.textbox("bot", "Renovate bot", "renovate", "Regex over github.pr.author: the login of the Renovate bot, as the GitHub GraphQL API returns it (renovate, not renovate[bot]). Several bots: renovate|my-renovate.") -}}
+{% endcall %}

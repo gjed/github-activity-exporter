@@ -9,7 +9,9 @@
   "editable": true,
   "graphTooltip": 1,
   "id": null,
-  "links": [],
+  "links": [
+    { "asDropdown": false, "icon": "external link", "includeVars": true, "keepTime": true, "tags": ["github-activity-exporter"], "targetBlank": false, "title": "GitHub Activity dashboards", "tooltip": "", "type": "dashboards", "url": "" }
+  ],
   "panels": [
 { "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "id": 1, "panels": [], "title": "Collection", "type": "row" }
 ,{
@@ -174,7 +176,7 @@
 ],
   "refresh": "1m",
   "schemaVersion": 39,
-  "tags": ["github","exporter","generated"],
+  "tags": ["github","exporter","generated","github-activity-exporter"],
   "templating": {
     "list": [
       { "current": {}, "includeAll": false, "label": "Data source", "name": "datasource", "options": [], "query": "prometheus", "refresh": 1, "regex": "", "type": "datasource" },

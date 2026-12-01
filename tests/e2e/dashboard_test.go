@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -40,10 +41,20 @@ var rangeRE = regexp.MustCompile(`\[([^\]]+)\]`)
 
 // dashboardJSON holds the parts of a Grafana dashboard the runner reads.
 type dashboardJSON struct {
+	Tags       []string   `json:"tags"`
+	Links      []dashLink `json:"links"`
 	Templating struct {
 		List []dashVariable `json:"list"`
 	} `json:"templating"`
 	Panels []dashPanel `json:"panels"`
+}
+
+// dashLink is an entry of a dashboard's links bar.
+type dashLink struct {
+	Type        string   `json:"type"`
+	Tags        []string `json:"tags"`
+	KeepTime    bool     `json:"keepTime"`
+	IncludeVars bool     `json:"includeVars"`
 }
 
 type dashVariable struct {
@@ -127,7 +138,7 @@ func dashboardFiles(t *testing.T) []string {
 }
 
 // loadDashboard reads dashboards/<file> and returns it with the values of its
-// constant variables (min_step).
+// constant and text box variables (min_step, bot), the latter at their default.
 func loadDashboard(t *testing.T, file string) (dashboardJSON, map[string]string) {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(repoRoot(), "dashboards", file))
@@ -140,7 +151,7 @@ func loadDashboard(t *testing.T, file string) (dashboardJSON, map[string]string)
 	}
 	vars := make(map[string]string)
 	for _, v := range d.Templating.List {
-		if q, ok := v.Query.(string); ok && v.Type == "constant" {
+		if q, ok := v.Query.(string); ok && (v.Type == "constant" || v.Type == "textbox") {
 			vars[v.Name] = q
 		}
 	}
@@ -422,4 +433,39 @@ func truncate(b []byte, n int) string {
 		return string(b)
 	}
 	return string(b[:n]) + "...(truncated)"
+}
+
+// TestDashboardLinks checks that every generated dashboard carries a links bar
+// of type dashboards that keeps the time range and the variables, selecting
+// dashboards by a tag all of them have.
+func TestDashboardLinks(t *testing.T) {
+	files := dashboardFiles(t)
+	if len(files) < 2 {
+		t.Fatalf("%d dashboards, want at least 2 to link", len(files))
+	}
+	for _, file := range files {
+		t.Run(file, func(t *testing.T) {
+			d, _ := loadDashboard(t, file)
+			var link *dashLink
+			for i := range d.Links {
+				if d.Links[i].Type == "dashboards" {
+					link = &d.Links[i]
+				}
+			}
+			if link == nil {
+				t.Fatal("no link of type dashboards")
+			}
+			if !link.KeepTime || !link.IncludeVars {
+				t.Errorf("link keepTime %t includeVars %t, want both true", link.KeepTime, link.IncludeVars)
+			}
+			if len(link.Tags) == 0 {
+				t.Fatal("link selects no tag")
+			}
+			for _, tag := range link.Tags {
+				if !slices.Contains(d.Tags, tag) {
+					t.Errorf("dashboard does not carry its link tag %q: tags %v", tag, d.Tags)
+				}
+			}
+		})
+	}
 }

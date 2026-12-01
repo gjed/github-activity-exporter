@@ -1,6 +1,6 @@
 {#-
-  Macros shared by the generated Grafana dashboards (dashboard.json.j2 and
-  exporter.json.j2), imported with {% import "_macros.j2" as m %}. An import
+  Macros shared by the generated Grafana dashboards (dashboard.json.j2,
+  renovate.json.j2, prs.json.j2 and exporter.json.j2), imported with {% import "_macros.j2" as m %}. An import
   does not share the caller's globals, so the registry (ctx) and the
   dashboard's state namespace (st) are passed explicitly:
     st = namespace(x=0, y=0, id=1, used=[])
@@ -165,6 +165,49 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
       }
 {%- endmacro -%}
 
+{#- link_tag(): the tag every generated dashboard carries; each dashboard's
+    links bar lists the dashboards with it, passing the time range and the
+    variables the target dashboard has by the same name (datasource, job,
+    target, org, repo, author). -#}
+{%- macro link_tag() -%}github-activity-exporter{%- endmacro -%}
+
+{#- github_variables(ctx, st): job, target, org and repo for a dashboard of
+    the GitHub data. job and exporter.target resolve from every series the
+    dashboard queries (st.used, so call it after the panels), never from a
+    self-metric: a target is listed as soon as any panel has data for it,
+    whichever collectors it enables. Prometheus derives job from
+    service.namespace/service.name; the exporter's service.name is
+    github-activity-exporter. -#}
+{%- macro github_variables(ctx, st) -%}
+{%- set series = '__name__=~"' ~ series_regex(ctx, st.used) ~ '"' -%}
+{{ variable("job", "Job", "{" ~ series ~ ', job=~"(.+/)?github-activity-exporter"}', "job") }},
+{{ variable("target", "exporter.target", "{" ~ series ~ ', job=~"$job"}', "exporter.target") }},
+{{ variable("org", "github.org", '{job=~"$job", "exporter.target"=~"$target", "github.org"!=""}', "github.org") }},
+{{ variable("repo", "github.repo", '{job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"!=""}', "github.repo") }}
+{%- endmacro -%}
+
+{#- author_variable(ctx): the logins of github.pr.author, from github.pr.count,
+    the only PR metric with a series for every repo and cycle. Series recorded
+    without the attribute are not listed, and the All value (.*) does not
+    exclude them. -#}
+{%- macro author_variable(ctx) -%}
+{{- check_metric(ctx, "github.pr.count") -}}
+{%- set count = ctx | selectattr("name", "equalto", "github.pr.count") | first -%}
+{%- if "github.pr.author" not in (count.attributes | map(attribute="key") | list) %}{{ dashboard_label_not_on_metric("github.pr.author") }}{% endif -%}
+{{ variable("author", "github.pr.author", '{"' ~ count.annotations.prometheus.name ~ '", job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"=~"$repo", "github.pr.author"!=""}', "github.pr.author") }}
+{%- endmacro -%}
+
+{#- textbox(name, label, default, description): a text box variable. The chart
+    can change its default (dashboard.<name>.* values). -#}
+{%- macro textbox(name, label, default, description) -%}
+      { "current": { "selected": false, "text": {{ default | tojson }}, "value": {{ default | tojson }} }, "description": {{ description | tojson }}, "hide": 0, "label": {{ label | tojson }}, "name": "{{ name }}", "options": [{ "selected": true, "text": {{ default | tojson }}, "value": {{ default | tojson }} }], "query": {{ default | tojson }}, "type": "textbox" }
+{%- endmacro -%}
+
+{#- ratio(num, den): num / den per label set, 0 where num has no series. -#}
+{%- macro ratio(num, den) -%}
+({{ num }} / {{ den }}) or ({{ den }} * 0)
+{%- endmacro -%}
+
 {#- head(): the dashboard up to the opening of its panel list. -#}
 {%- macro head() -%}
 {
@@ -178,7 +221,9 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
   "editable": true,
   "graphTooltip": 1,
   "id": null,
-  "links": [],
+  "links": [
+    { "asDropdown": false, "icon": "external link", "includeVars": true, "keepTime": true, "tags": ["{{ link_tag() }}"], "targetBlank": false, "title": "GitHub Activity dashboards", "tooltip": "", "type": "dashboards", "url": "" }
+  ],
   "panels": [
 {%- endmacro -%}
 
@@ -195,7 +240,7 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
   ],
   "refresh": "1m",
   "schemaVersion": 39,
-  "tags": {{ tags | tojson }},
+  "tags": {{ (tags + [link_tag()]) | tojson }},
   "templating": {
     "list": [
       { "current": {}, "includeAll": false, "label": "Data source", "name": "datasource", "options": [], "query": "prometheus", "refresh": 1, "regex": "", "type": "datasource" },

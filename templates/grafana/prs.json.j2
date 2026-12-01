@@ -1,0 +1,72 @@
+{#-
+  PR dashboard (dashboards/github-activity-prs.json): the PR flow, size, close
+  duration and automerge ratio by author and by repo, the github.pr.*
+  metrics. Macros: _macros.j2.
+
+  The by-author panels need collection.pr_author: the matcher drops the series
+  recorded without github.pr.author. The by-repo panels are filtered by the
+  author variable too; All (.*) matches series without the label.
+-#}
+{%- import "_macros.j2" as m -%}
+{%- set st = namespace(x=0, y=0, id=1, used=[]) -%}
+{%- set per_hour = " * 3600" -%}
+{%- set repo = ["github.org", "github.repo"] -%}
+{%- set author = [["github.pr.author", "=~", "$author"]] -%}
+{%- set by_author = [["github.pr.author", "!=", ""]] + author -%}
+{%- set by = ["github.pr.author"] -%}
+{{ m.head() }}
+{{ m.row(st, "Pull request flow by author") }}
+{% for kind in ["created", "merged", "closed"] %}
+{% call m.panel(st, "PRs " ~ kind ~ " per hour by author", m.brief(ctx, "github.pr." ~ kind), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr." ~ kind, "rate", by=by, matchers=by_author, scale=per_hour), "{{github.pr.author}}") -}}
+{% endcall %}
+{% endfor %}
+{% call m.panel(st, "Open PRs by author", m.brief(ctx, "github.pr.count"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.count", "sum", by=by, matchers=[["github.pr.label", "=", ""]] + by_author), "{{github.pr.author}}") -}}
+{% endcall %}
+{{ m.row(st, "Pull request flow by repo") }}
+{% for kind in ["created", "merged", "closed"] %}
+{% call m.panel(st, "PRs " ~ kind ~ " per hour by repo", m.brief(ctx, "github.pr." ~ kind), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr." ~ kind, "rate", by=repo, matchers=author, scale=per_hour), "{{github.org}}/{{github.repo}}") -}}
+{% endcall %}
+{% endfor %}
+{% call m.panel(st, "Open PRs by repo", m.brief(ctx, "github.pr.count"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.count", "sum", by=repo, matchers=[["github.pr.label", "=", ""]] + author), "{{github.org}}/{{github.repo}}") -}}
+{% endcall %}
+{{ m.row(st, "Size") }}
+{% for kind in ["added", "removed"] %}
+{% call m.panel(st, "PR lines " ~ kind ~ " by author", m.brief(ctx, "github.pr.lines." ~ kind), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.lines." ~ kind, "quantile", by=by, q="0.5", matchers=by_author), "{{github.pr.author}} p50") }},
+        {{ m.target("B", m.expr(ctx, st, "github.pr.lines." ~ kind, "quantile", by=by, q="0.9", matchers=by_author), "{{github.pr.author}} p90") -}}
+{% endcall %}
+{% call m.panel(st, "PR lines " ~ kind ~ " by repo", m.brief(ctx, "github.pr.lines." ~ kind), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.lines." ~ kind, "quantile", by=repo, q="0.5", matchers=author), "{{github.org}}/{{github.repo}} p50") }},
+        {{ m.target("B", m.expr(ctx, st, "github.pr.lines." ~ kind, "quantile", by=repo, q="0.9", matchers=author), "{{github.org}}/{{github.repo}} p90") -}}
+{% endcall %}
+{% endfor %}
+{{ m.row(st, "Close duration") }}
+{% call m.panel(st, "PR close duration by author", m.brief(ctx, "github.pr.close.duration"), "s") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.close.duration", "quantile", by=by, q="0.5", matchers=by_author), "{{github.pr.author}} p50") }},
+        {{ m.target("B", m.expr(ctx, st, "github.pr.close.duration", "quantile", by=by, q="0.9", matchers=by_author), "{{github.pr.author}} p90") -}}
+{% endcall %}
+{% call m.panel(st, "PR close duration by repo", m.brief(ctx, "github.pr.close.duration"), "s") %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.close.duration", "quantile", by=repo, q="0.5", matchers=author), "{{github.org}}/{{github.repo}} p50") }},
+        {{ m.target("B", m.expr(ctx, st, "github.pr.close.duration", "quantile", by=repo, q="0.9", matchers=author), "{{github.org}}/{{github.repo}} p90") -}}
+{% endcall %}
+{{ m.row(st, "Automerge ratio") }}
+{#- Merged PRs with no approving review over merged PRs; 0 for an author with
+    merges and no automerge. -#}
+{% call m.panel(st, "Automerge ratio by author", m.brief(ctx, ["github.pr.automerged", "github.pr.merged"]), "percentunit") %}
+{{- m.target("A", m.ratio(m.expr(ctx, st, "github.pr.automerged", "rate", by=by, matchers=by_author), m.expr(ctx, st, "github.pr.merged", "rate", by=by, matchers=by_author)), "{{github.pr.author}}") -}}
+{% endcall %}
+{% call m.panel(st, "Automerge ratio by repo", m.brief(ctx, ["github.pr.automerged", "github.pr.merged"]), "percentunit") %}
+{{- m.target("A", m.ratio(m.expr(ctx, st, "github.pr.automerged", "rate", by=repo, matchers=author), m.expr(ctx, st, "github.pr.merged", "rate", by=repo, matchers=author)), "{{github.org}}/{{github.repo}}") -}}
+{% endcall %}
+{#- Scope: the PR data only. -#}
+{%- for name in st.used -%}
+{%- if not name is startingwith("github.pr.") %}{{ dashboard_metric_out_of_scope(name) }}{% endif -%}
+{%- endfor %}
+{% call m.tail("GitHub Activity PRs", "github-activity-prs", ["github", "generated"]) -%}
+{{ m.github_variables(ctx, st) }},
+{{ m.author_variable(ctx) -}}
+{% endcall %}
