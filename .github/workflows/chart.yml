@@ -88,6 +88,43 @@ jobs:
           # renovate: datasource=github-releases depName=helm/helm
           version: v4.3.2
 
+      - name: Set Artifact Hub annotations
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          chart="$CHART_DIR/Chart.yaml"
+          yq -i '.annotations["artifacthub.io/images"] |= sub(":0\.0\.0", ":" + strenv(VERSION))' "$chart"
+          if ! yq '.annotations["artifacthub.io/images"]' "$chart" | grep -qF ":$VERSION"; then
+            echo "::error::artifacthub.io/images in $chart does not reference :$VERSION"
+            exit 1
+          fi
+          # Release-note sections to Artifact Hub change kinds; other sections are dropped.
+          gh release view "v$VERSION" --json body -q .body | awk '
+            /^### / {
+              kind = ""
+              if ($0 == "### Features") kind = "added"
+              else if ($0 == "### Bug Fixes") kind = "fixed"
+              else if ($0 == "### Performance Improvements" || $0 == "### Reverts") kind = "changed"
+              next
+            }
+            /^## / { kind = ""; next }
+            kind != "" && /^\* / {
+              d = substr($0, 3)
+              sub(/, closes .*$/, "", d)
+              gsub(/ \(\[[0-9a-f]+\]\([^)]*\)\)/, "", d)
+              gsub(/\*\*/, "", d)
+              gsub(/\\/, "\\\\", d); gsub(/"/, "\\\"", d)
+              printf "- kind: %s\n  description: \"%s\"\n", kind, d
+            }' > changes.yaml
+          entries=$(yq 'length' changes.yaml)
+          echo "artifacthub.io/changes: $entries entries"
+          if [[ "$entries" -gt 0 ]]; then
+            yq -i '.annotations["artifacthub.io/changes"] = load_str("changes.yaml")' "$chart"
+          fi
+
       - name: Package
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -101,3 +138,21 @@ jobs:
         run: |
           echo "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GHCR_USER" --password-stdin
           helm push "dist/github-activity-exporter-$VERSION.tgz" oci://ghcr.io/gjed/charts
+
+      # Republishing an old tag must not overwrite the current repository metadata.
+      # No version input: setup-oras installs only the ORAS releases bundled in it,
+      # so its default ORAS version moves with the pinned action.
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+        if: github.event_name == 'release'
+
+      - name: Push Artifact Hub metadata
+        if: github.event_name == 'release'
+        working-directory: ${{ env.CHART_DIR }}
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | oras login ghcr.io --username "$GHCR_USER" --password-stdin
+          oras push ghcr.io/gjed/charts/github-activity-exporter:artifacthub.io \
+            --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
+            artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
