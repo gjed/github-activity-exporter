@@ -51,20 +51,20 @@ Behaviour changes are proposed and specified with [OpenSpec](https://github.com/
 
 ## CI
 
-| Job                 | Trigger                   | Description                                               |
-| ------------------- | ------------------------- | --------------------------------------------------------- |
-| `lint`              | every PR + push to `main` | golangci-lint                                             |
-| `test`              | every PR + push to `main` | `go test -race`, JUnit XML upload, coverage PR comment    |
-| `build`             | every PR + push to `main` | `go build ./...` for `linux/amd64`                        |
-| `docker-build`      | every PR + push to `main` | Multi-arch image build (`linux/amd64`, `linux/arm64`)     |
-| `check-generated`   | every PR + push to `main` | Fails if `make generate` produces uncommitted changes     |
-| `registry-validate` | every PR + push to `main` | Weaver schema check + emit smoke-test (separate workflow) |
-| `integration-test`  | PRs targeting `main`      | Starts exporter + mock GitHub API, runs Weaver live-check |
-| `dashboard-e2e`     | every PR + push to `main` | Runs every dashboard query against Prometheus 3.x         |
-| `release`           | push to `main`            | semantic-release → version tag + GitHub Release           |
-| `image`             | release published         | Multi-arch image → GHCR (`X.Y.Z`, `X.Y`, `X`, `latest`)   |
-| `chart check`       | PRs touching the chart    | `helm lint`, `helm template`, `kubeconform -strict`       |
-| `chart publish`     | release published         | Helm chart `X.Y.Z` + `artifacthub.io` tag → GHCR          |
+| Job                 | Trigger                   | Description                                                            |
+| ------------------- | ------------------------- | ---------------------------------------------------------------------- |
+| `lint`              | every PR + push to `main` | golangci-lint                                                          |
+| `test`              | every PR + push to `main` | `go test -race`, JUnit XML upload, coverage PR comment                 |
+| `build`             | every PR + push to `main` | `go build ./...` for `linux/amd64`                                     |
+| `docker-build`      | every PR + push to `main` | Multi-arch image build (`linux/amd64`, `linux/arm64`)                  |
+| `check-generated`   | every PR + push to `main` | Fails if `make generate` produces uncommitted changes                  |
+| `registry-validate` | every PR + push to `main` | Weaver schema check + emit smoke-test (separate workflow)              |
+| `integration-test`  | PRs targeting `main`      | Starts exporter + mock GitHub API, runs Weaver live-check              |
+| `dashboard-e2e`     | every PR + push to `main` | Runs every dashboard query against Prometheus 3.x                      |
+| `release`           | push to `main`            | semantic-release → version tag + GitHub Release                        |
+| `image`             | release published         | Multi-arch image → GHCR (`X.Y.Z`, `X.Y`, `X`, `latest`), cosign-signed |
+| `chart check`       | PRs touching the chart    | `helm lint`, `helm template`, `kubeconform -strict`                    |
+| `chart publish`     | release published         | Helm chart `X.Y.Z` (cosign-signed) + `artifacthub.io` tag → GHCR       |
 
 ## Release
 

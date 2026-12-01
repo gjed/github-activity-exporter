@@ -125,6 +125,18 @@ With `config.export.prometheus.enabled: true`, set `metrics.service.enabled: tru
 
 The Deployment runs exactly one replica and the count is not configurable. Two exporters for the same targets push and expose the same counters twice, doubling every count. The `Recreate` strategy keeps the old and the new pod from overlapping during upgrades, so a rollout has a short gap in collection instead.
 
+## Verify the chart signature
+
+The chart workflow of this repository signs each chart with keyless [cosign](https://github.com/sigstore/cosign). Only releases published after signing was introduced are signed; v0.18.0 and earlier are not. Verify a version with cosign 2 or newer before installing it:
+
+```bash
+cosign verify ghcr.io/gjed/charts/github-activity-exporter:X.Y.Z \
+  --certificate-identity-regexp '^https://github.com/gjed/github-activity-exporter/\.github/workflows/(image|chart)\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The container image is signed the same way; see the [repository README](../../README.md#verify-signatures).
+
 ## Security
 
 The pod runs as UID/GID 65532 with a read-only root filesystem, no privilege escalation, all capabilities dropped, the `RuntimeDefault` seccomp profile and no service account token. It is admitted by the `restricted` Pod Security Standard.

@@ -71,6 +71,20 @@ helm install github-activity-exporter oci://ghcr.io/gjed/charts/github-activity-
 
 `values.yaml` holds the exporter config file verbatim under `config`, and Secret wiring for the GitHub credentials and OTLP headers under `secret`. See the [chart README](charts/github-activity-exporter/README.md) for the values, the probe settings and why the chart runs a single replica, and the [examples](charts/github-activity-exporter/examples/).
 
+### Verify signatures
+
+The release workflows sign the image and the chart with keyless [cosign](https://github.com/sigstore/cosign). Only releases published after signing was introduced are signed; v0.18.0 and earlier are not. Verify with cosign 2 or newer:
+
+```bash
+cosign verify ghcr.io/gjed/github-activity-exporter:X.Y.Z \
+  --certificate-identity-regexp '^https://github.com/gjed/github-activity-exporter/\.github/workflows/(image|chart)\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify ghcr.io/gjed/charts/github-activity-exporter:X.Y.Z \
+  --certificate-identity-regexp '^https://github.com/gjed/github-activity-exporter/\.github/workflows/(image|chart)\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ### From source
 
 ```bash
