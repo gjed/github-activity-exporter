@@ -1,5 +1,7 @@
 # github-activity-exporter Helm chart
 
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/github-activity-exporter)](https://artifacthub.io/packages/helm/github-activity-exporter/github-activity-exporter)
+
 Deploys [github-activity-exporter](https://github.com/gjed/github-activity-exporter) as a single hardened pod.
 
 ```bash

@@ -64,7 +64,7 @@ Behaviour changes are proposed and specified with [OpenSpec](https://github.com/
 | `release`           | push to `main`            | semantic-release → version tag + GitHub Release           |
 | `image`             | release published         | Multi-arch image → GHCR (`X.Y.Z`, `X.Y`, `X`, `latest`)   |
 | `chart check`       | PRs touching the chart    | `helm lint`, `helm template`, `kubeconform -strict`       |
-| `chart publish`     | release published         | Helm chart `X.Y.Z` → `oci://ghcr.io/gjed/charts`          |
+| `chart publish`     | release published         | Helm chart `X.Y.Z` + `artifacthub.io` tag → GHCR          |
 
 ## Release
 

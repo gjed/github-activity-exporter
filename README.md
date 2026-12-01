@@ -60,7 +60,9 @@ docker pull ghcr.io/gjed/github-activity-exporter:latest
 
 ### Kubernetes
 
-The Helm chart is published to GHCR with each release; the chart version equals the exporter version:
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/github-activity-exporter)](https://artifacthub.io/packages/helm/github-activity-exporter/github-activity-exporter)
+
+The Helm chart is published to GHCR with each release and listed on [Artifact Hub](https://artifacthub.io/packages/helm/github-activity-exporter/github-activity-exporter); the chart version equals the exporter version:
 
 ```bash
 helm install github-activity-exporter oci://ghcr.io/gjed/charts/github-activity-exporter \
