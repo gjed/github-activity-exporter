@@ -10,7 +10,7 @@ The path is read from `CONFIG_FILE`. It defaults to `config.yaml` in the working
 collection_interval: 5m           # period between collection cycle starts, see collection.md
 collection:
   concurrency: 4                  # default for every target: repos or batches collected at once, 1 to 100; see collection.md
-  pr_author: false                # default for every target: add github.pr.author to the PR histograms; see metrics.md
+  pr_author: false                # default for every target: add github.pr.author to the PR counters, open PR gauge and histograms; see metrics.md
 export:
   interval: 60s                 # OTLP push period, independent of collection_interval; see collection.md
   otlp:

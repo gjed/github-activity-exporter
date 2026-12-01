@@ -15,7 +15,7 @@ GitHub pull request and issue activity exporter — collects PR and issue metric
 - Optional Prometheus `/metrics` bridge for scrape-based setups (disabled by default)
 - Always-on [`/healthz` and `/readyz`](docs/health.md) endpoints for liveness and readiness probes
 - Metrics conform to the [OTel semantic convention registry](registry/) and are validated by [Weaver](https://github.com/open-telemetry/weaver) in CI
-- Two generated [Grafana dashboards](docs/dashboards.md)
+- Four generated [Grafana dashboards](docs/dashboards.md)
 - Optional [self-telemetry](docs/self-telemetry.md): metrics, traces, logs and profiles of the exporter itself
 - Multi-arch Docker image published to [GHCR](https://ghcr.io/gjed/github-activity-exporter) and a [Helm chart](charts/github-activity-exporter/README.md)
 
@@ -94,7 +94,7 @@ Metric names are exported as declared in the registry, for example `github.pr.co
 | [GitHub permissions](docs/github-permissions.md)        | Permissions per auth mode, startup check, GitHub App manifest  |
 | [Health endpoints](docs/health.md)                      | `/healthz` and `/readyz`                                       |
 | [Metrics](docs/metrics.md)                              | Exported metrics, PR events, PR size and author, metric naming |
-| [Grafana dashboards](docs/dashboards.md)                | The two generated dashboards                                   |
+| [Grafana dashboards](docs/dashboards.md)                | The four generated dashboards                                  |
 | [Self-telemetry](docs/self-telemetry.md)                | Metrics, traces, logs and profiles about the exporter itself   |
 | [Helm chart](charts/github-activity-exporter/README.md) | Chart values, Secrets, probes, examples                        |
 
