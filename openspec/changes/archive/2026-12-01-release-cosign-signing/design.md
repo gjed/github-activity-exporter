@@ -50,5 +50,5 @@ Artifact Hub's Helm tracker checks every OCI chart version for a cosign signatur
 ## Risks / Trade-offs
 
 - A signed digest is public in the Rekor log together with the workflow identity (repository, workflow, tag ref). Accepted: the repository is public.
-- Verification needs cosign 2+ with the documented flags; `cosign verify` on a keyless signature with `--certificate-identity-regexp` and `--certificate-oidc-issuer` is the stable interface across 2.x and 3.x.
+- Verification needs cosign 3 or newer: cosign 3 signs in the new bundle format and stores the signature only as an OCI referring artifact, with no `sha256-<digest>.sig` tag, and cosign 2.x `verify` looks for that tag unless given `--new-bundle-format`. The documented `--certificate-identity-regexp` and `--certificate-oidc-issuer` flags are the same on both.
 - Cosign signs after the push, so a failed signature step leaves an unsigned artifact published. Re-running the workflow republishes and signs; the existing "re-run only the workflow" recovery path covers it.

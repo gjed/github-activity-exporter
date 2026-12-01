@@ -73,7 +73,7 @@ helm install github-activity-exporter oci://ghcr.io/gjed/charts/github-activity-
 
 ### Verify signatures
 
-The release workflows sign the image and the chart with keyless [cosign](https://github.com/sigstore/cosign). Only releases published after signing was introduced are signed; v0.18.0 and earlier are not. Verify with cosign 2 or newer:
+The release workflows sign the image and the chart with keyless [cosign](https://github.com/sigstore/cosign). Only releases published after signing was introduced are signed; v0.18.0 and earlier are not. Verify with cosign 3 or newer:
 
 ```bash
 cosign verify ghcr.io/gjed/github-activity-exporter:X.Y.Z \

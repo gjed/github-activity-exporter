@@ -127,7 +127,7 @@ The Deployment runs exactly one replica and the count is not configurable. Two e
 
 ## Verify the chart signature
 
-The chart workflow of this repository signs each chart with keyless [cosign](https://github.com/sigstore/cosign). Only releases published after signing was introduced are signed; v0.18.0 and earlier are not. Verify a version with cosign 2 or newer before installing it:
+The chart workflow of this repository signs each chart with keyless [cosign](https://github.com/sigstore/cosign). Only releases published after signing was introduced are signed; v0.18.0 and earlier are not. Verify a version with cosign 3 or newer before installing it:
 
 ```bash
 cosign verify ghcr.io/gjed/charts/github-activity-exporter:X.Y.Z \
