@@ -98,6 +98,31 @@ dashboard:
     annotations: {}
     # Overrides dashboard.namespace for this dashboard. Empty means dashboard.namespace.
     namespace: ""
+  # The Renovate bot's PR flow and the Dependency Dashboard queue:
+  # dashboards/github-activity-renovate.json. The PR panels need
+  # config.collection.pr_author (or a target's collection.pr_author).
+  renovate:
+    enabled: false
+    # Default of the dashboard's bot variable, a regex over github.pr.author:
+    # the bot's login as the GitHub GraphQL API returns it, e.g. gjed-renovate
+    # for a self-hosted bot, or renovate|gjed-renovate for both. Empty keeps the
+    # generated default (renovate, the Renovate app without its [bot] suffix).
+    bot: ""
+    labels:
+      grafana_dashboard: "1"
+    annotations: {}
+    # Overrides dashboard.namespace for this dashboard. Empty means dashboard.namespace.
+    namespace: ""
+  # PR flow, size, close duration and automerge ratio by author and by repo:
+  # dashboards/github-activity-prs.json. The by-author panels need
+  # config.collection.pr_author (or a target's collection.pr_author).
+  prs:
+    enabled: false
+    labels:
+      grafana_dashboard: "1"
+    annotations: {}
+    # Overrides dashboard.namespace for this dashboard. Empty means dashboard.namespace.
+    namespace: ""
 
 podAnnotations: {}
 podLabels: {}

@@ -67,3 +67,21 @@ never written: see values.yaml `config`.
 {{- fail "metrics.serviceMonitor.enabled needs metrics.service.enabled: true" }}
 {{- end }}
 {{- end }}
+
+{{/*
+Set the default of a dashboard variable (query, current and options). Fails when the dashboard has no such variable.
+*/}}
+{{- define "github-activity-exporter.setVariable" -}}
+{{- $found := false }}
+{{- range .dashboard.templating.list }}
+{{- if eq .name $.name }}
+{{- $_ := set . "query" $.value }}
+{{- $_ := set . "current" (dict "text" $.value "value" $.value) }}
+{{- $_ := set . "options" (list (dict "selected" true "text" $.value "value" $.value)) }}
+{{- $found = true }}
+{{- end }}
+{{- end }}
+{{- if not $found }}
+{{- fail (printf "%s has no %s variable" .path .name) }}
+{{- end }}
+{{- end }}

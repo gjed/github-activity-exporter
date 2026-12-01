@@ -1,13 +1,16 @@
-# PR activity of one org, with a PAT, with the PR author on the PR size and
-# close duration histograms.
+# PR activity of one org, with a PAT, with the PR author on the PR counters,
+# the open PR gauge and the PR size and close duration histograms, and the
+# KPI, Renovate and PR dashboards that filter and break down by it.
 #
 #   kubectl create secret generic github-activity-exporter \
 #     --from-literal=github-token="$GITHUB_TOKEN" \
 #     --from-literal=otlp-headers='authorization=Bearer <token>'
 #
-# Cardinality: collection.pr_author adds 38 series per author and repo pair
-# that merges or closes a PR, kept until the pod restarts. See "PR author
-# cardinality" in the chart README before enabling it on a large org.
+# Cardinality: collection.pr_author adds 38 histogram series and up to 4
+# counter series per author and repo pair that merges or closes a PR, and one
+# github.pr.count series per state and label for each author with open PRs,
+# kept until the pod restarts. See "PR author cardinality" in the chart README
+# before enabling it on a large org.
 config:
   export:
     otlp:
@@ -29,3 +32,11 @@ secret:
 dashboard:
   kpi:
     enabled: true
+  prs:
+    enabled: true
+  renovate:
+    enabled: true
+    # Login of the Renovate bot, as the GraphQL API returns it. Empty keeps
+    # renovate, the Renovate app; a bot that runs as a user has its own login,
+    # and a regex such as renovate|my-renovate covers both.
+    bot: renovate

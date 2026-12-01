@@ -14,11 +14,11 @@ The chart version and `appVersion` equal the exporter release, and `image.tag` d
 Examples:
 
 - [`examples/renovate-values.yaml`](examples/renovate-values.yaml): Renovate PRs and the Dependency Dashboard of one org, with a PAT.
-- [`examples/github-app-values.yaml`](examples/github-app-values.yaml): an org through a GitHub App, with the Prometheus bridge, a ServiceMonitor and both Grafana dashboards.
+- [`examples/github-app-values.yaml`](examples/github-app-values.yaml): an org through a GitHub App, with the Prometheus bridge, a ServiceMonitor and the KPI and exporter Grafana dashboards.
 - [`examples/self-telemetry-values.yaml`](examples/self-telemetry-values.yaml): one org with a PAT, plus self-telemetry metrics (Go runtime and GitHub API client metrics).
 - [`examples/profiles-values.yaml`](examples/profiles-values.yaml): Renovate PRs of one org, with profiles pushed to an in-cluster OpenTelemetry Collector.
 - [`examples/large-org-values.yaml`](examples/large-org-values.yaml): a large org through a GitHub App, with `collection.concurrency` sized for a 5m `collection_interval`.
-- [`examples/pr-author-values.yaml`](examples/pr-author-values.yaml): one org with a PAT, with the PR author on the PR size and close duration histograms (see [PR author cardinality](#pr-author-cardinality)).
+- [`examples/pr-author-values.yaml`](examples/pr-author-values.yaml): one org with a PAT, with the PR author on the PR counters, the open PR gauge and the PR size and close duration histograms, and the KPI, Renovate and PR Grafana dashboards (see [PR author cardinality](#pr-author-cardinality)).
 
 ## Config
 
@@ -135,20 +135,24 @@ The pod runs as UID/GID 65532 with a read-only root filesystem, no privilege esc
 
 ## PR author cardinality
 
-`collection.pr_author: true` adds the `github.pr.author` attribute to `github.pr.lines.added`, `github.pr.lines.removed` and `github.pr.close.duration` (see [PR size and author](https://github.com/gjed/github-activity-exporter/blob/main/docs/metrics.md#pr-size-and-author)). Warning: it is unbounded. Each author and repo pair that merges or closes a PR adds 38 series, and pairs stay until the pod restarts. On one org of 392 repos it took those histograms from 6,422 to 19,418 series in 30 days. Turn it on per target, for orgs where the author breakdown is worth the series, and watch the active series of your backend after enabling it. Past 2,000 attribute sets on one histogram, counted across all targets of the pod, new sets are recorded in a single `otel.metric.overflow="true"` series with no author, target, org or repo.
+`collection.pr_author: true` adds the `github.pr.author` attribute to `github.pr.count`, the `github.pr.created`, `github.pr.merged`, `github.pr.closed` and `github.pr.automerged` counters, `github.pr.lines.added`, `github.pr.lines.removed` and `github.pr.close.duration` (see [PR size and author](https://github.com/gjed/github-activity-exporter/blob/main/docs/metrics.md#pr-size-and-author)). Warning: it is unbounded. Each author and repo pair that merges or closes a PR adds 38 histogram series and up to 4 counter series, each author with open PRs adds one `github.pr.count` series per state and label, and pairs stay until the pod restarts. On one org of 392 repos it took those histograms from 6,422 to 19,418 series in 30 days. Turn it on per target, for orgs where the author breakdown is worth the series, and watch the active series of your backend after enabling it. Past 2,000 attribute sets on one histogram, counted across all targets of the pod, new sets are recorded in a single `otel.metric.overflow="true"` series with no author, target, org or repo.
 
 ## Grafana dashboards
 
-The chart ships the two generated dashboards of its version, each in its own ConfigMap for the Grafana dashboard sidecar:
+The chart ships the four generated dashboards of its version, each in its own ConfigMap for the Grafana dashboard sidecar:
 
 | Values                 | ConfigMap                       | Dashboard                                                                                                                                                                                                              |
 | ---------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dashboard.kpi.*`      | `<fullname>-dashboard`          | [`dashboards/github-activity.json`](https://github.com/gjed/github-activity-exporter/blob/main/dashboards/github-activity.json): PR, issue and Dependency Dashboard KPIs                                               |
 | `dashboard.exporter.*` | `<fullname>-exporter-dashboard` | [`dashboards/github-activity-exporter.json`](https://github.com/gjed/github-activity-exporter/blob/main/dashboards/github-activity-exporter.json): collection cycles, API and OTLP errors, rate limits, self-telemetry |
+| `dashboard.renovate.*` | `<fullname>-renovate-dashboard` | [`dashboards/github-activity-renovate.json`](https://github.com/gjed/github-activity-exporter/blob/main/dashboards/github-activity-renovate.json): the Renovate bot's PR flow and the Dependency Dashboard queue |
+| `dashboard.prs.*`      | `<fullname>-prs-dashboard`      | [`dashboards/github-activity-prs.json`](https://github.com/gjed/github-activity-exporter/blob/main/dashboards/github-activity-prs.json): PR flow, size, close duration and automerge ratio by author and by repo |
 
-Each is off by default and turned on with its own `enabled: true`. Each ConfigMap carries its own `labels` (default `grafana_dashboard: "1"`) and `annotations`, so the two can match different sidecar label selectors and land in different folders, for example `annotations: {grafana_folder: GitHub}` and `annotations: {grafana_folder: Observability}`. Every panel's Min interval is the dashboard variable `$min_step`, default `10m`; it must be at least twice `config.export.interval` and twice `config.collection_interval`. With a longer interval, set `dashboard.minStep` (for example `30m` for `collection_interval: 15m`); it applies to both dashboards.
+Each is off by default and turned on with its own `enabled: true`. Each ConfigMap carries its own `labels` (default `grafana_dashboard: "1"`) and `annotations`, so they can match different sidecar label selectors and land in different folders, for example `annotations: {grafana_folder: GitHub}` and `annotations: {grafana_folder: Observability}`. Every panel's Min interval is the dashboard variable `$min_step`, default `10m`; it must be at least twice `config.export.interval` and twice `config.collection_interval`. With a longer interval, set `dashboard.minStep` (for example `30m` for `collection_interval: 15m`); it applies to every enabled dashboard.
 
-Both ConfigMaps are created in the release namespace unless `dashboard.namespace` is set; `dashboard.kpi.namespace` and `dashboard.exporter.namespace` override it for one dashboard. The [Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana)'s dashboard sidecar only watches its own namespace when `sidecar.dashboards.searchNamespace` is unset. With Grafana in `monitoring` and the exporter released in `github-activity-exporter`, point the dashboards at Grafana's namespace:
+The four dashboards link to each other through a links bar that keeps the time range and the variables they share. The Renovate dashboard filters `github.pr.author` with its `bot` variable, a regex that defaults to `renovate`, the login the GraphQL API returns for the Renovate app. A bot that runs as a user account has its own login: set `dashboard.renovate.bot` to it, or to `renovate|gjed-renovate` for both. The author panels of the three PR dashboards have data only when a target sets `collection.pr_author`.
+
+Every ConfigMap is created in the release namespace unless `dashboard.namespace` is set; `dashboard.<name>.namespace` (`kpi`, `exporter`, `renovate`, `prs`) overrides it for one dashboard. The [Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana)'s dashboard sidecar only watches its own namespace when `sidecar.dashboards.searchNamespace` is unset. With Grafana in `monitoring` and the exporter released in `github-activity-exporter`, point the dashboards at Grafana's namespace:
 
 ```yaml
 dashboard:

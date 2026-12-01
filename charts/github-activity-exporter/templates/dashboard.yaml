@@ -3,7 +3,7 @@
 {{- fail (printf "dashboard.%s was renamed to %s" $old $new) }}
 {{- end }}
 {{- end }}
-{{- range $key, $d := dict "kpi" (dict "file" "github-activity.json" "suffix" "dashboard") "exporter" (dict "file" "github-activity-exporter.json" "suffix" "exporter-dashboard") }}
+{{- range $key, $d := dict "kpi" (dict "file" "github-activity.json" "suffix" "dashboard") "exporter" (dict "file" "github-activity-exporter.json" "suffix" "exporter-dashboard") "renovate" (dict "file" "github-activity-renovate.json" "suffix" "renovate-dashboard") "prs" (dict "file" "github-activity-prs.json" "suffix" "prs-dashboard") }}
 {{- $values := get $.Values.dashboard $key }}
 {{- if $values.enabled }}
 {{- $path := printf "dashboards/%s" $d.file }}
@@ -11,23 +11,20 @@
 {{- if not $dashboard }}
 {{- fail (printf "%s is missing from the chart" $path) }}
 {{- end }}
-{{- with $.Values.dashboard.minStep }}
-{{- $minStep := toString . }}
+{{- $minStep := toString (default "" $.Values.dashboard.minStep) }}
+{{- $bot := toString (default "" $values.bot) }}
+{{- if or $minStep $bot }}
+{{- if $minStep }}
 {{- if not (regexMatch "^[0-9]+(ms|[smhdwMy])$" $minStep) }}
 {{- fail (printf "dashboard.minStep %q is not a Grafana interval such as 30m" $minStep) }}
 {{- end }}
+{{- end }}
 {{- $parsed := $dashboard | fromJson }}
-{{- $found := false }}
-{{- range $parsed.templating.list }}
-{{- if eq .name "min_step" }}
-{{- $_ := set . "query" $minStep }}
-{{- $_ := set . "current" (dict "text" $minStep "value" $minStep) }}
-{{- $_ := set . "options" (list (dict "selected" true "text" $minStep "value" $minStep)) }}
-{{- $found = true }}
+{{- with $minStep }}
+{{- include "github-activity-exporter.setVariable" (dict "dashboard" $parsed "path" $path "name" "min_step" "value" .) }}
 {{- end }}
-{{- end }}
-{{- if not $found }}
-{{- fail (printf "%s has no min_step variable" $path) }}
+{{- with $bot }}
+{{- include "github-activity-exporter.setVariable" (dict "dashboard" $parsed "path" $path "name" "bot" "value" .) }}
 {{- end }}
 {{- $dashboard = toJson $parsed }}
 {{- end }}
