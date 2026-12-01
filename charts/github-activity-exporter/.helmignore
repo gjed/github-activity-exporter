@@ -3,3 +3,5 @@
 *.bak
 *.tmp
 *~
+# Artifact Hub reads it from the artifacthub.io OCI tag, not from the chart.
+artifacthub-repo.yml

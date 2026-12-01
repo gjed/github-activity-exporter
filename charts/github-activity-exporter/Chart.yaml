@@ -11,3 +11,16 @@ sources:
   - https://github.com/gjed/github-activity-exporter
 annotations:
   artifacthub.io/license: Apache-2.0
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://github.com/gjed/github-activity-exporter#documentation
+    - name: support
+      url: https://github.com/gjed/github-activity-exporter/issues
+  # The publish job replaces 0.0.0 with the release version and adds
+  # artifacthub.io/changes from the release notes.
+  artifacthub.io/images: |
+    - name: github-activity-exporter
+      image: ghcr.io/gjed/github-activity-exporter:0.0.0
+      platforms:
+        - linux/amd64
+        - linux/arm64

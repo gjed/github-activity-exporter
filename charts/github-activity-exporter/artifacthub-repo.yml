@@ -1,0 +1,8 @@
+# Artifact Hub repository metadata. .github/workflows/chart.yml pushes this file
+# to ghcr.io/gjed/charts/github-activity-exporter as the artifacthub.io tag on
+# every release; .helmignore keeps it out of the packaged chart.
+# Uncomment and set repositoryID after registering the repository on artifacthub.io.
+# repositoryID: 00000000-0000-0000-0000-000000000000
+owners:
+  - name: gjed
+    email: marco.pernigo.07@gmail.com
