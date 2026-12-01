@@ -66,6 +66,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Keyless cosign signing: the OIDC token is the signing identity.
+      id-token: write
     steps:
       - name: Resolve version
         id: version
@@ -131,13 +133,33 @@ jobs:
         run: helm package "$CHART_DIR" --version "$VERSION" --app-version "$VERSION" --destination dist
 
       - name: Push to GHCR
+        id: push
         env:
           VERSION: ${{ steps.version.outputs.version }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GHCR_USER" --password-stdin
-          helm push "dist/github-activity-exporter-$VERSION.tgz" oci://ghcr.io/gjed/charts
+          helm push "dist/github-activity-exporter-$VERSION.tgz" oci://ghcr.io/gjed/charts | tee push.log
+          digest=$(sed -n 's/^Digest: //p' push.log)
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::could not read the chart digest from the helm push output"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # Sign the digest, never a tag: tags move. helm keeps its registry login
+      # to itself, so cosign logs in on its own.
+      - name: Sign chart
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | cosign login ghcr.io --username "$GHCR_USER" --password-stdin
+          cosign sign --yes "ghcr.io/gjed/charts/github-activity-exporter@$DIGEST"
 
       # Republishing an old tag must not overwrite the current repository metadata.
       # No version input: setup-oras installs only the ORAS releases bundled in it,
