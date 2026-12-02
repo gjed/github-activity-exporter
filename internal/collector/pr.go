@@ -128,6 +128,7 @@ type PRCollector struct {
 	merged       metric.Int64Counter
 	closed       metric.Int64Counter
 	reviewStatus metric.Int64ObservableGauge
+	ageBucket    metric.Int64ObservableGauge
 }
 
 // NewPRCollector creates a PRCollector that records metrics on the given meter.
@@ -246,6 +247,14 @@ func NewPRCollector(
 		return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubPrReviewStatus, err)
 	}
 
+	c.ageBucket, err = meter.Int64ObservableGauge(semconv.MetricGitHubPrAgeBucket,
+		metric.WithDescription("Open PRs grouped by age bucket."),
+		metric.WithUnit("{pr}"),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubPrAgeBucket, err)
+	}
+
 	return c, nil
 }
 
@@ -297,11 +306,16 @@ type prStats struct {
 	authors map[string]bool
 	// reviewStatusCount: reviewStatus → count of open PRs
 	reviewStatusCount map[string]int64
+	// ageBucketCount: (state, label, age bucket) → count of open PRs, with
+	// the same state and label points as countByStateAndLabel.
+	ageBucketCount map[ageBucketKey]int64
 	// oldestOpenAge is the age in seconds of the oldest open PR, or 0 if none.
 	oldestOpenAge float64
 }
 
 type stateLabel struct{ state, label, author string }
+
+type ageBucketKey struct{ state, label, bucket string }
 
 // prEvents holds the PR events of one repo in one event window. They are
 // recorded only once both scans of the repo succeed.
@@ -523,12 +537,14 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 		countByStateAndLabel: make(map[stateLabel]int64),
 		authors:              make(map[string]bool),
 		reviewStatusCount:    make(map[string]int64),
+		ageBucketCount:       make(map[ageBucketKey]int64),
 	}
 	if c.skipOpen {
 		return stats, nil
 	}
 
 	var oldestOpenCreatedAt time.Time
+	scanTime := time.Now()
 	states := []githubv4.PullRequestState{githubv4.PullRequestStateOpen}
 	order := githubv4.IssueOrder{Field: githubv4.IssueOrderFieldCreatedAt, Direction: githubv4.OrderDirectionAsc}
 
@@ -547,6 +563,12 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 		stats.countByStateAndLabel[stateLabel{state: state, author: author}]++
 		for _, l := range labels {
 			stats.countByStateAndLabel[stateLabel{state: state, label: l, author: author}]++
+		}
+
+		bucket := ageBucket(scanTime.Sub(pr.CreatedAt))
+		stats.ageBucketCount[ageBucketKey{state: state, bucket: bucket}]++
+		for _, l := range labels {
+			stats.ageBucketCount[ageBucketKey{state: state, label: l, bucket: bucket}]++
 		}
 
 		if state == semconv.AttrGitHubPrStateOpen {
@@ -835,6 +857,18 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 					metric.WithAttributes(base...))
 			}
 
+			// pr.age_bucket: same state and label points as pr.count.
+			for k, cnt := range r.stats.ageBucketCount {
+				attrs := make([]attribute.KeyValue, 0, len(base)+3)
+				attrs = append(attrs, base...)
+				attrs = append(attrs, attribute.String(semconv.AttrGitHubPrState, k.state))
+				if k.label != "" {
+					attrs = append(attrs, attribute.String(semconv.AttrGitHubPrLabel, k.label))
+				}
+				attrs = append(attrs, attribute.String(semconv.AttrGitHubPrAgeBucket, k.bucket))
+				obs.ObserveInt64(c.ageBucket, cnt, metric.WithAttributes(attrs...))
+			}
+
 			// pr.review_status
 			for rs, cnt := range r.stats.reviewStatusCount {
 				attrs := append(append([]attribute.KeyValue{}, base...), //nolint:gocritic
@@ -848,7 +882,7 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 
 // ObservableInstruments returns the observable instruments for batch RegisterCallback.
 func (c *PRCollector) ObservableInstruments() []metric.Observable {
-	return []metric.Observable{c.prCount, c.prAge, c.reviewStatus}
+	return []metric.Observable{c.prCount, c.prAge, c.reviewStatus, c.ageBucket}
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -868,6 +902,24 @@ func normaliseState(state string, isDraft bool) string {
 		return semconv.AttrGitHubPrStateMerged
 	default:
 		return state
+	}
+}
+
+// ageBucket returns the github.pr.age_bucket of a PR of the given age: each
+// bucket includes its lower bound and excludes its upper bound.
+func ageBucket(age time.Duration) string {
+	const day = 24 * time.Hour
+	switch {
+	case age < day:
+		return semconv.AttrGitHubPrAgeBucketUnder1d
+	case age < 7*day:
+		return semconv.AttrGitHubPrAgeBucketD17
+	case age < 30*day:
+		return semconv.AttrGitHubPrAgeBucketD730
+	case age < 90*day:
+		return semconv.AttrGitHubPrAgeBucketD3090
+	default:
+		return semconv.AttrGitHubPrAgeBucketOver90d
 	}
 }
 
