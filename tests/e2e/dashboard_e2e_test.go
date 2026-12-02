@@ -77,6 +77,10 @@ func TestDashboardQueries(t *testing.T) {
 				checkSummaryTotals(t, promURL, mock)
 			})
 
+			t.Run("open PR breakdown", func(t *testing.T) {
+				checkOpenBreakdown(t, promURL)
+			})
+
 			t.Run("one target_info writer", func(t *testing.T) {
 				checkSingleWriter(t, promURL)
 			})
@@ -303,6 +307,33 @@ func TestDashboardGaugesAcrossInstances(t *testing.T) {
 
 	for _, u := range mock.unhandledRequests() {
 		t.Errorf("mock GitHub: unhandled request: %s", u)
+	}
+}
+
+// checkOpenBreakdown checks github.pr.age_bucket and github.pr.checks against
+// fixturePRs, over the points with no label, which count each PR once: repo-a
+// has a 48h-old and a 24h-old open PR and a 5h-old draft, repo-b a 2h-old
+// open PR; their checks are success, failure, none (draft) and pending.
+func checkOpenBreakdown(t *testing.T, promURL string) {
+	t.Helper()
+	for _, c := range []struct {
+		metric, attr, value string
+		want                float64
+	}{
+		{"github.pr.age_bucket", "github.pr.age_bucket", "<1d", 2},
+		{"github.pr.age_bucket", "github.pr.age_bucket", "1-7d", 2},
+		{"github.pr.checks", "github.pr.checks_state", "success", 1},
+		{"github.pr.checks", "github.pr.checks_state", "failure", 1},
+		{"github.pr.checks", "github.pr.checks_state", "pending", 1},
+		{"github.pr.checks", "github.pr.checks_state", "none", 1},
+		{"github.pr.checks", "github.pr.mergeable", "mergeable", 2},
+		{"github.pr.checks", "github.pr.mergeable", "conflicting", 1},
+		{"github.pr.checks", "github.pr.mergeable", "unknown", 1},
+	} {
+		expr := fmt.Sprintf(`sum(last_over_time({"__name__"=%q,%q=%q,"github.pr.label"=""}[5m]))`, c.metric, c.attr, c.value)
+		if got := instantValue(t, promURL, expr); got != c.want {
+			t.Errorf("%s %s=%q = %v, want %v", c.metric, c.attr, c.value, got, c.want)
+		}
 	}
 }
 

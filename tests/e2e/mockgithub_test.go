@@ -93,6 +93,35 @@ type gqlPR struct {
 	Labels         gqlNodes[gqlName]        `json:"labels"`
 	Reviews        gqlNodes[gqlReviewState] `json:"reviews"`
 	ReviewDecision *string                  `json:"reviewDecision"`
+	// Mergeable and Commits are served only to the open scan with
+	// collection.pr_checks, which asks for them; any other query decodes
+	// strictly and rejects them.
+	Mergeable string               `json:"mergeable,omitempty"`
+	Commits   *gqlNodes[gqlCommit] `json:"commits,omitempty"`
+}
+
+// gqlCommit is the head commit node of commits(last: 1); a nil rollup is a
+// commit with no checks.
+type gqlCommit struct {
+	Commit struct {
+		StatusCheckRollup *struct {
+			State string `json:"state"`
+		} `json:"statusCheckRollup"`
+	} `json:"commit"`
+}
+
+// checks sets the PR's mergeable state and the rollup state of its head
+// commit; an empty rollup means the commit has no checks.
+func (p gqlPR) checks(mergeable, rollup string) gqlPR {
+	p.Mergeable = mergeable
+	c := gqlCommit{}
+	if rollup != "" {
+		c.Commit.StatusCheckRollup = &struct {
+			State string `json:"state"`
+		}{State: rollup}
+	}
+	p.Commits = &gqlNodes[gqlCommit]{Nodes: []gqlCommit{c}}
+	return p
 }
 
 type mockGitHub struct {
@@ -188,7 +217,8 @@ func (m *mockGitHub) app(w http.ResponseWriter, _ *http.Request) {
 }
 
 // installationToken answers the token exchange with InstallationToken and
-// the read permissions the collectors need.
+// the read permissions the collectors need, with checks and statuses for
+// collection.pr_checks.
 func (m *mockGitHub) installationToken(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -196,7 +226,7 @@ func (m *mockGitHub) installationToken(w http.ResponseWriter, _ *http.Request) {
 		"token":                m.InstallationToken,
 		"expires_at":           time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 		"repository_selection": "all",
-		"permissions":          map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read"},
+		"permissions":          map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read", "statuses": "read", "checks": "read"},
 	})
 }
 
@@ -295,6 +325,12 @@ func (m *mockGitHub) graphql(w http.ResponseWriter, r *http.Request) {
 		sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
 	} else {
 		sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	}
+
+	if !strings.Contains(req.Query, "statusCheckRollup") {
+		for i := range out {
+			out[i].Mergeable, out[i].Commits = "", nil
+		}
 	}
 
 	writeJSON(w, map[string]any{"data": map[string]any{"repository": map[string]any{
@@ -491,16 +527,16 @@ func fixturePRs(now time.Time) map[string][]gqlPR {
 	c4, u4 := open(4, 2*time.Hour)
 	return map[string][]gqlPR{
 		e2eOrg + "/repo-a": {
-			{Number: 1, State: "OPEN", CreatedAt: c1, UpdatedAt: u1, HeadRefName: "renovate/foo", Author: bot,
-				Labels: labels("dependencies"), Reviews: reviews("APPROVED"), ReviewDecision: &approved},
-			{Number: 2, State: "OPEN", CreatedAt: c2, UpdatedAt: u2, HeadRefName: "fix/bar", Author: dev,
-				Labels: labels("bug"), Reviews: reviews("CHANGES_REQUESTED"), ReviewDecision: &changes},
-			{Number: 3, State: "OPEN", IsDraft: true, CreatedAt: c3, UpdatedAt: u3, HeadRefName: "feat/wip", Author: dev,
-				Labels: labels("dependencies")},
+			gqlPR{Number: 1, State: "OPEN", CreatedAt: c1, UpdatedAt: u1, HeadRefName: "renovate/foo", Author: bot,
+				Labels: labels("dependencies"), Reviews: reviews("APPROVED"), ReviewDecision: &approved}.checks("MERGEABLE", "SUCCESS"),
+			gqlPR{Number: 2, State: "OPEN", CreatedAt: c2, UpdatedAt: u2, HeadRefName: "fix/bar", Author: dev,
+				Labels: labels("bug"), Reviews: reviews("CHANGES_REQUESTED"), ReviewDecision: &changes}.checks("CONFLICTING", "FAILURE"),
+			gqlPR{Number: 3, State: "OPEN", IsDraft: true, CreatedAt: c3, UpdatedAt: u3, HeadRefName: "feat/wip", Author: dev,
+				Labels: labels("dependencies")}.checks("UNKNOWN", ""),
 		},
 		e2eOrg + "/repo-b": {
-			{Number: 1, State: "OPEN", CreatedAt: c4, UpdatedAt: u4, HeadRefName: "feat/baz", Author: dev,
-				Labels: labels("enhancement"), Reviews: reviews(), ReviewDecision: &pending},
+			gqlPR{Number: 1, State: "OPEN", CreatedAt: c4, UpdatedAt: u4, HeadRefName: "feat/baz", Author: dev,
+				Labels: labels("enhancement"), Reviews: reviews(), ReviewDecision: &pending}.checks("MERGEABLE", "PENDING"),
 		},
 	}
 }
