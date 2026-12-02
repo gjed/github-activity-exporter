@@ -106,7 +106,7 @@ func TestPRCollector_MergedByAndAuthor(t *testing.T) {
 		aliceBobRepo: 2, renoBobRepo: 1, renoGhaRepo: 1,
 		aliceRepo: 1, renoRepo: 0, noneRepo: 0,
 	})
-	assertMap(t, "automerged", automerged[0], map[string]int64{aliceRepo: 2, renoRepo: 2})
+	assertMap(t, "automerged", automerged[0], map[string]int64{aliceRepo: 2, renoRepo: 2, noneRepo: 0})
 }
 
 // With the merger off the series are those of the author setting alone, or
@@ -114,7 +114,7 @@ func TestPRCollector_MergedByAndAuthor(t *testing.T) {
 func TestPRCollector_MergedByOff(t *testing.T) {
 	merged, automerged := mergerCycles(t, true, false)
 	assertMap(t, "merged", merged[0], map[string]int64{aliceRepo: 2, renoRepo: 2, noneRepo: 0})
-	assertMap(t, "automerged", automerged[0], map[string]int64{aliceRepo: 2, renoRepo: 2})
+	assertMap(t, "automerged", automerged[0], map[string]int64{aliceRepo: 2, renoRepo: 2, noneRepo: 0})
 	assertMap(t, "merged 3", merged[2], map[string]int64{aliceRepo: 3, renoRepo: 2, noneRepo: 0})
 
 	merged, automerged = mergerCycles(t, false, false)

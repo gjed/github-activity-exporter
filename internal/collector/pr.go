@@ -772,9 +772,7 @@ func (c *PRCollector) recordEvents(ctx context.Context, target string, repo disc
 		c.created.Add(ctx, n.created, attrs)
 		c.merged.Add(ctx, n.merged, attrs)
 		c.closed.Add(ctx, n.closed, attrs)
-		if n.automerged > 0 {
-			c.automerged.Add(ctx, n.automerged, attrs)
-		}
+		c.automerged.Add(ctx, n.automerged, attrs)
 	}
 	c.recordMergers(ctx, base, repo.FullName, ev.mergers)
 	for _, e := range ev.ended {

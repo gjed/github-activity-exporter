@@ -695,13 +695,10 @@ func TestPRCollector_FirstCycleNoEvents(t *testing.T) {
 		t.Errorf("event scan requests on first cycle = %d, want 0", got)
 	}
 	rm := collectMetrics(t, reader)
-	for _, name := range []string{semconv.MetricGitHubPrCreated, semconv.MetricGitHubPrMerged, semconv.MetricGitHubPrClosed} {
+	for _, name := range []string{semconv.MetricGitHubPrCreated, semconv.MetricGitHubPrMerged, semconv.MetricGitHubPrClosed, semconv.MetricGitHubPrAutomerged} {
 		if counterPoints(t, rm, name) != 1 || sumCounter(t, rm, name) != 0 {
 			t.Errorf("%s: want one zero-valued point, got %v", name, findGaugeInt(t, rm, name))
 		}
-	}
-	if got := sumCounter(t, rm, semconv.MetricGitHubPrAutomerged); got != 0 {
-		t.Errorf("automerged = %d, want 0", got)
 	}
 	if h := findHistogram(t, rm, semconv.MetricGitHubPrCloseDuration); len(h) != 0 {
 		t.Errorf("close.duration recorded on first cycle: %+v", h)

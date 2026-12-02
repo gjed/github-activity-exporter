@@ -73,7 +73,7 @@ func TestPRCollector_CountersWithAuthor(t *testing.T) {
 	assertSeries(t, rm, semconv.MetricGitHubPrCreated, map[string]int64{aliceRepo: 1, renoRepo: 0, noneRepo: 0})
 	assertSeries(t, rm, semconv.MetricGitHubPrMerged, map[string]int64{aliceRepo: 1, renoRepo: 1, noneRepo: 0})
 	assertSeries(t, rm, semconv.MetricGitHubPrClosed, map[string]int64{aliceRepo: 0, renoRepo: 0, noneRepo: 1})
-	assertSeries(t, rm, semconv.MetricGitHubPrAutomerged, map[string]int64{aliceRepo: 1, renoRepo: 1})
+	assertSeries(t, rm, semconv.MetricGitHubPrAutomerged, map[string]int64{aliceRepo: 1, renoRepo: 1, noneRepo: 0})
 	assertSeries(t, rm, semconv.MetricGitHubPrCount, map[string]int64{
 		tgtRepo + "github.pr.author=alice,github.pr.state=open,github.repo=repo": 1,
 	})
@@ -116,7 +116,7 @@ func TestPRCollector_AuthorCountersExistAtZero(t *testing.T) {
 	}
 	rm := collectPRs(t, nodes, true, nil, now)
 	zero := map[string]int64{aliceRepo: 0, renoRepo: 0, noneRepo: 0}
-	for _, name := range []string{semconv.MetricGitHubPrCreated, semconv.MetricGitHubPrMerged, semconv.MetricGitHubPrClosed} {
+	for _, name := range []string{semconv.MetricGitHubPrCreated, semconv.MetricGitHubPrMerged, semconv.MetricGitHubPrClosed, semconv.MetricGitHubPrAutomerged} {
 		assertSeries(t, rm, name, zero)
 	}
 }
