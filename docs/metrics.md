@@ -29,7 +29,7 @@ Each cycle the exporter reads every open PR of a repo, with no limit, for `githu
 
 - `github.pr.created`, `github.pr.merged`, `github.pr.closed` (closed without merge; merged PRs count only in `github.pr.merged`), `github.pr.close.duration`, `github.pr.lines.added`, `github.pr.lines.removed` and `github.pr.automerged`.
 - The window runs from the start of the repo's previous successful cycle, capped at 30 days back, to the start of the current cycle. Each event is counted once; a PR updated while the scan pages, and so missed, is counted by the next cycle.
-- A repo's first cycle records no events, but `github.pr.created`, `github.pr.merged`, `github.pr.closed` and `github.pr.automerged` are added to at zero every cycle, so their series exist from that cycle and `rate()` and `increase()` count every later event. A failed cycle records none and the next successful cycle covers the gap.
+- A repo's first cycle records no events, but `github.pr.created`, `github.pr.merged`, `github.pr.closed` and `github.pr.automerged` are added to at zero every cycle, so their series exist from that cycle and `rate()` and `increase()` count every later event. With `collection.pr_author`, an author's series is created in the first cycle where the author has an open PR or an event in the repo; when an event creates it, `increase()` does not count that event. A failed cycle records none and the next successful cycle covers the gap.
 - Counters reset when the exporter restarts. Events that happen while it is down are not counted.
 
 Rates, globally and per repo:
