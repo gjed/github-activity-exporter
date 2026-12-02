@@ -533,6 +533,14 @@ func recordedEvents(m *mockGitHub) eventTotals {
 // recorded events by up to two scans' worth; increase() extrapolates to the
 // range edges by a fraction of an interval's events. Anything beyond that
 // (doubled series, a missing author, a wrong window) fails.
+//
+// The automerged total is held to one scan's worth: its series start at zero,
+// so no batch is lost to the first sample of a series, which increase() does
+// not count, and only the cycle still pending trails. The slack of 2 covers
+// the one automerge that is still lost: with collection.pr_author, renovate
+// has no open PR in repo-b, so its first batch there creates its series at 1.
+// Without the zero start every series would lose its first batch, which
+// fails this bound.
 func checkSummaryTotals(t *testing.T, promURL string, mock *mockGitHub) {
 	t.Helper()
 	d, vars := loadDashboard(t, kpiDashboard)
@@ -580,11 +588,11 @@ func checkSummaryTotals(t *testing.T, promURL string, mock *mockGitHub) {
 			after := recordedEvents(mock)
 
 			perScan := c.count(before) / float64(before.scans)
-			lagScans := 2.0
+			lagScans, slack := 2.0, 1.0
 			if c.metric == "github.pr.automerged" {
-				lagScans = 1
+				lagScans, slack = 1, 2
 			}
-			low, high := c.count(before)-lagScans*perScan-1, c.count(after)*1.1+1
+			low, high := c.count(before)-lagScans*perScan-slack, c.count(after)*1.1+1
 			t.Logf("panel %q: total %.2f, mock recorded %v..%v events in %d..%d scans, accept %.2f..%.2f", targets[i].panel, got, c.count(before), c.count(after), before.scans, after.scans, low, high)
 			if got < low || got > high {
 				t.Errorf("total %.2f outside %.2f..%.2f\nexpr: %s", got, low, high, expr)
