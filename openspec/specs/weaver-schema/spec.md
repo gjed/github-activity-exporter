@@ -107,7 +107,7 @@ Every panel query SHALL be built from the metric's `annotations.prometheus.name`
 #### Scenario: Query shape follows the Prometheus type
 
 - **WHEN** `make generate` renders a panel for a metric
-- **THEN** a `counter` is queried through `rate` or `increase`, a `histogram` through `histogram_quantile` over `<name>_bucket`, a `gauge` through `last_over_time` reduced with `max by` its identity, every window is `$__rate_interval`, and the metric name comes from `annotations.prometheus.name`
+- **THEN** a `counter` is queried through `rate` over `$__rate_interval`, or through `increase` over `$__range` as an instant query for a stat panel, a `histogram` through `histogram_quantile` over `<name>_bucket`, a `gauge` through `last_over_time` reduced with `max by` its identity, every other window is `$__rate_interval`, and the metric name comes from `annotations.prometheus.name`
 
 #### Scenario: Gauge identity follows the registry
 
@@ -152,7 +152,7 @@ Every panel query SHALL be built from the metric's `annotations.prometheus.name`
 #### Scenario: Dashboard contains panels for key metrics
 
 - **WHEN** the KPI dashboard is imported into Grafana
-- **THEN** it contains panels for: PR created/merged/closed rates globally and per repo, open PR count, oldest open PR age, open PRs by review status, PR close duration p50/p90, automerged rate, PR lines added and removed p50/p90 per repo, PR lines added and removed p90 per author, open issue count and oldest open issue age, and no `renovate.*` panel
+- **THEN** it contains a Summary row and panels for: PR created/merged/closed rates globally and per repo, open PR count, oldest open PR age, open PRs by review status, PR close duration p50/p90, automerged rate, PR lines added and removed p50/p90 per repo, PR lines added and removed p90 per author, open issue count and oldest open issue age, and no `renovate.*` panel
 
 #### Scenario: Exporter dashboard contains panels for the exporter
 
@@ -173,6 +173,21 @@ Every panel query SHALL be built from the metric's `annotations.prometheus.name`
 
 - **WHEN** no target sets `collection.pr_author: true`
 - **THEN** the KPI dashboard's per-author PR size panel, the PR dashboard's by-author panels and every Renovate dashboard PR panel have no series, and every other panel of the KPI and PR dashboards shows data
+
+#### Scenario: Summary row on the KPI dashboard
+
+- **WHEN** the KPI dashboard is imported into Grafana
+- **THEN** its first row is a Summary row of stat panels: open PRs (not draft), draft PRs, open issues, oldest open PR age, oldest open issue age, open PRs by review status, and PRs created, merged, closed and automerged
+
+#### Scenario: Summary gauges at the end of the range
+
+- **WHEN** a Summary gauge stat is evaluated for a time range
+- **THEN** it is an instant query at the end of the range, reduced with `lastNotNull`, over the selected `job`, `target`, `org` and `repo` (and `author` where the metric carries `github.pr.author`), taking one value per metric identity before summing, so two exporter processes that write the same values show the value of one
+
+#### Scenario: Summary counter totals
+
+- **WHEN** a Summary counter stat is evaluated for a time range
+- **THEN** it is the `increase` of the counter over that range as an instant query, summed over the selected series, with the extrapolation to the range edges stated in the panel description
 
 ### Requirement: Schema validated in CI
 
