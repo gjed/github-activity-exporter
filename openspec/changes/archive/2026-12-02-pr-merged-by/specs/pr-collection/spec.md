@@ -50,14 +50,14 @@ When `collection.pr_merged_by` is on for a target, `github.pr.merged` SHALL carr
 
 ### Requirement: PR merged counter series
 
-`github.pr.merged` SHALL keep being added to at every successful cycle of a repo, with zero when nothing happened, for the series it has with `collection.pr_merged_by` off. With the setting on, a series with `github.pr.merged_by` SHALL be created by the first merge by that user in the repo, at the value of that merge.
+`github.pr.merged` SHALL keep being added to at every successful cycle of a repo, with zero when nothing happened, for the series it has with `collection.pr_merged_by` off. With the setting on, a series with `github.pr.merged_by` SHALL be created at zero in the cycle that reads the first merge by that user in the repo, and that merge SHALL be added to it in the next successful cycle of the repo.
 
 #### Scenario: Series without merger exists at zero
 
 - **WHEN** the setting is on and a repo's first cycle records no events
 - **THEN** `github.pr.merged` has a series without `github.pr.merged_by` and value 0
 
-#### Scenario: Merger series starts at its first merge
+#### Scenario: Merger series starts at zero
 
 - **WHEN** the setting is on and `bob` merges his first PR in a repo
-- **THEN** `github.pr.merged` has a series with `github.pr.merged_by="bob"` at value 1 after that cycle
+- **THEN** after that cycle `github.pr.merged` has a series with `github.pr.merged_by="bob"` at value 0, and at value 1 after the next successful cycle

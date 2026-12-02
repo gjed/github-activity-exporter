@@ -101,6 +101,11 @@ type PRCollector struct {
 	// the Runner goroutine of the collector's target calls Collect, and only
 	// Collect itself reads or writes it, never the per-repo workers.
 	windows map[string]*eventWindow
+	// mergers holds, per repo FullName, the github.pr.merged series that
+	// carry github.pr.merged_by and exist: the value is the count of merges
+	// not yet added, which recordEvents adds one cycle after the series is
+	// created at zero. Only recordEvents and Collect read or write it.
+	mergers map[string]map[mergerKey]int64
 
 	// Server-side filter arguments derived from the PR filters; nil means
 	// no server-side filter.
@@ -147,6 +152,7 @@ func NewPRCollector(
 		logger: logger,
 
 		windows: make(map[string]*eventWindow),
+		mergers: make(map[string]map[mergerKey]int64),
 	}
 	c.labels, c.eventStates, c.skipOpen = serverSideFilters(filterCfg)
 
@@ -465,6 +471,11 @@ func (c *PRCollector) Collect(ctx context.Context, target string, repos []discov
 			delete(c.windows, name)
 		}
 	}
+	for name := range c.mergers {
+		if !current[name] {
+			delete(c.mergers, name)
+		}
+	}
 	return coll, nil
 }
 
@@ -736,9 +747,13 @@ func (c *PRCollector) match(pr *prNode) (state string, labels []string, ok bool)
 // from a repo's first cycle. With PRAuthor that holds for the series without
 // the author and for each author with an open PR in the repo or an event in
 // the window; an author's first event before then creates its series at its
-// own value, which rate() cannot see. The same holds for github.pr.merged_by
-// on github.pr.merged: the series without it exist as above, and one with it
-// starts at the value of its merger's first merge in the repo.
+// own value, which rate() cannot see.
+//
+// For github.pr.merged_by on github.pr.merged the series without it exist as
+// above. One with it is created at zero in the cycle of its first merge, and
+// that merge is added in the next cycle, so rate() sees it a cycle late
+// instead of never. Mergers are unknown beforehand, so no series is created
+// before the first merge.
 func (c *PRCollector) recordEvents(ctx context.Context, target string, repo discovery.Repo, ev prEvents, open prStats) {
 	base := []attribute.KeyValue{
 		attribute.String(semconv.AttrExporterTarget, target),
@@ -761,14 +776,33 @@ func (c *PRCollector) recordEvents(ctx context.Context, target string, repo disc
 			c.automerged.Add(ctx, n.automerged, attrs)
 		}
 	}
-	for k, n := range ev.mergers {
-		c.merged.Add(ctx, n, mergedAttrs(base, k))
-	}
+	c.recordMergers(ctx, base, repo.FullName, ev.mergers)
 	for _, e := range ev.ended {
 		hattrs := authorAttrs(base, e.author)
 		c.closeDur.Record(ctx, e.duration, hattrs)
 		c.linesAdded.Record(ctx, e.added, hattrs)
 		c.linesRemoved.Record(ctx, e.removed, hattrs)
+	}
+}
+
+// recordMergers adds the merges with a github.pr.merged_by value. A series
+// seen before gets its carried merges plus the new ones; a new one is created
+// at zero and its merges are carried to the next cycle.
+func (c *PRCollector) recordMergers(ctx context.Context, base []attribute.KeyValue, repo string, merged map[mergerKey]int64) {
+	seen := c.mergers[repo]
+	if seen == nil {
+		seen = make(map[mergerKey]int64)
+		c.mergers[repo] = seen
+	}
+	for k, carried := range seen {
+		c.merged.Add(ctx, carried+merged[k], mergedAttrs(base, k))
+		seen[k] = 0
+	}
+	for k, n := range merged {
+		if _, ok := seen[k]; !ok {
+			c.merged.Add(ctx, 0, mergedAttrs(base, k))
+			seen[k] = n
+		}
 	}
 }
 
