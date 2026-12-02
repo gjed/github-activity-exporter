@@ -13,13 +13,154 @@
     { "asDropdown": false, "icon": "external link", "includeVars": true, "keepTime": true, "tags": ["github-activity-exporter"], "targetBlank": false, "title": "GitHub Activity dashboards", "tooltip": "", "type": "dashboards", "url": "" }
   ],
   "panels": [
-{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "id": 1, "panels": [], "title": "Pull requests", "type": "row" }
+{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "id": 1, "panels": [], "title": "Summary", "type": "row" }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of open pull requests grouped by state and label. Value at the end of the selected time range, summed over the selected targets.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 3, "x": 0, "y": 1 },
+      "id": 2,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum (max by (job, \"exporter.target\", \"github.org\", \"github.pr.author\", \"github.pr.label\", \"github.pr.state\", \"github.repo\") (last_over_time({\"github.pr.count\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.state\"=\"open\", \"github.pr.label\"=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "instant": true, "legendFormat": "open", "range": false, "refId": "A" }
+      ],
+      "title": "Open PRs (not draft)",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of open pull requests grouped by state and label. Value at the end of the selected time range, summed over the selected targets.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 3, "x": 3, "y": 1 },
+      "id": 3,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum (max by (job, \"exporter.target\", \"github.org\", \"github.pr.author\", \"github.pr.label\", \"github.pr.state\", \"github.repo\") (last_over_time({\"github.pr.count\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.state\"=\"draft\", \"github.pr.label\"=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "instant": true, "legendFormat": "draft", "range": false, "refId": "A" }
+      ],
+      "title": "Draft PRs",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of GitHub issues grouped by state and label. Value at the end of the selected time range, summed over the selected targets.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 1 },
+      "id": 4,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum (max by (job, \"exporter.target\", \"github.issue.label\", \"github.issue.state\", \"github.org\", \"github.repo\") (last_over_time({\"github.issue.count\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.issue.state\"=\"open\"}[$__rate_interval])))", "instant": true, "legendFormat": "open", "range": false, "refId": "A" }
+      ],
+      "title": "Open issues",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Age of an open pull request in seconds (time since creation). Value at the end of the selected time range, summed over the selected targets.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 3, "x": 9, "y": 1 },
+      "id": 5,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "max (max by (job, \"exporter.target\", \"github.org\", \"github.repo\") (last_over_time({\"github.pr.age\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\"}[$__rate_interval])))", "instant": true, "legendFormat": "oldest", "range": false, "refId": "A" }
+      ],
+      "title": "Oldest open PR",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Age of the oldest open GitHub issue in seconds (time since creation). Value at the end of the selected time range, summed over the selected targets.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 3, "x": 12, "y": 1 },
+      "id": 6,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "max (max by (job, \"exporter.target\", \"github.org\", \"github.repo\") (last_over_time({\"github.issue.age\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\"}[$__rate_interval])))", "instant": true, "legendFormat": "oldest", "range": false, "refId": "A" }
+      ],
+      "title": "Oldest open issue",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of open pull requests grouped by review status. Value at the end of the selected time range, summed over the selected targets.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 9, "x": 15, "y": 1 },
+      "id": 7,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.review_status\") (max by (job, \"exporter.target\", \"github.org\", \"github.pr.review_status\", \"github.repo\") (last_over_time({\"github.pr.review_status\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\"}[$__rate_interval])))", "instant": true, "legendFormat": "{{github.pr.review_status}}", "range": false, "refId": "A" }
+      ],
+      "title": "Open PRs by review status",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of pull requests created. Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 5 },
+      "id": 8,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum (increase({\"github.pr.created\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__range]))", "instant": true, "legendFormat": "created", "range": false, "refId": "A" }
+      ],
+      "title": "PRs created",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of pull requests merged. Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 5 },
+      "id": 9,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum (increase({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__range]))", "instant": true, "legendFormat": "merged", "range": false, "refId": "A" }
+      ],
+      "title": "PRs merged",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of pull requests closed without being merged. Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 5 },
+      "id": 10,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum (increase({\"github.pr.closed\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__range]))", "instant": true, "legendFormat": "closed", "range": false, "refId": "A" }
+      ],
+      "title": "PRs closed",
+      "type": "stat"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Total number of pull requests merged via automerge. Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 5 },
+      "id": 11,
+      "interval": "$min_step",
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum (increase({\"github.pr.automerged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__range]))", "instant": true, "legendFormat": "automerged", "range": false, "refId": "A" }
+      ],
+      "title": "PRs automerged",
+      "type": "stat"
+    }
+,{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 }, "id": 12, "panels": [], "title": "Pull requests", "type": "row" }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Number of pull requests created. Number of pull requests merged. Number of pull requests closed without being merged.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 1 },
-      "id": 2,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 10 },
+      "id": 13,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -34,8 +175,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Number of pull requests created. Number of pull requests merged. Number of pull requests closed without being merged.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
-      "id": 3,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 10 },
+      "id": 14,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -50,8 +191,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Number of open pull requests grouped by state and label.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 9 },
-      "id": 4,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 18 },
+      "id": 15,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -64,8 +205,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Number of open pull requests grouped by review status.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 9 },
-      "id": 5,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 18 },
+      "id": 16,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -78,8 +219,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Age of an open pull request in seconds (time since creation).",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "s" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
-      "id": 6,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 26 },
+      "id": 17,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -92,8 +233,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Time from PR creation to close (merged or declined) in seconds.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "s" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
-      "id": 7,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 26 },
+      "id": 18,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -107,8 +248,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Lines added by a pull request.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
-      "id": 8,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 34 },
+      "id": 19,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -122,8 +263,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Lines removed by a pull request.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
-      "id": 9,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 34 },
+      "id": 20,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -137,8 +278,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Lines added by a pull request. Lines removed by a pull request.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 33 },
-      "id": 10,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 42 },
+      "id": 21,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -152,8 +293,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Total number of pull requests merged via automerge.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 33 },
-      "id": 11,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 42 },
+      "id": 22,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -162,13 +303,13 @@
       "title": "PRs automerged per hour",
       "type": "timeseries"
     }
-,{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 }, "id": 12, "panels": [], "title": "Issues", "type": "row" }
+,{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 50 }, "id": 23, "panels": [], "title": "Issues", "type": "row" }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Number of GitHub issues grouped by state and label.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 42 },
-      "id": 13,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 51 },
+      "id": 24,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -181,8 +322,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Age of the oldest open GitHub issue in seconds (time since creation).",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "s" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 42 },
-      "id": 14,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 51 },
+      "id": 25,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -202,13 +343,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.count|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.age|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.automerged|github\\\\.issue\\\\.count|github\\\\.issue\\\\.age\", job=~\"(.+/)?github-activity-exporter\"}, job)",
+        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count\", job=~\"(.+/)?github-activity-exporter\"}, job)",
         "includeAll": true,
         "label": "Job",
         "multi": true,
         "name": "job",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.count|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.age|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.automerged|github\\\\.issue\\\\.count|github\\\\.issue\\\\.age\", job=~\"(.+/)?github-activity-exporter\"}, job)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count\", job=~\"(.+/)?github-activity-exporter\"}, job)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,
@@ -218,13 +359,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.count|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.age|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.automerged|github\\\\.issue\\\\.count|github\\\\.issue\\\\.age\", job=~\"$job\"}, exporter.target)",
+        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count\", job=~\"$job\"}, exporter.target)",
         "includeAll": true,
         "label": "exporter.target",
         "multi": true,
         "name": "target",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.count|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.age|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.automerged|github\\\\.issue\\\\.count|github\\\\.issue\\\\.age\", job=~\"$job\"}, exporter.target)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count\", job=~\"$job\"}, exporter.target)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,

@@ -10,7 +10,7 @@
 
   Every query is built from a metric's annotations.prometheus.name and
   annotations.prometheus.type (the naming contract, see registry/signals.yaml):
-    counter   -> rate()
+    counter   -> rate(), or increase() over $__range for a stat panel
     histogram -> histogram_quantile() over <name>_bucket
     gauge     -> the raw series, one per metric identity, aggregated
   Names and UTF-8 label names are quoted (Prometheus 3.x / Mimir UTF-8
@@ -61,6 +61,9 @@
 {#- expr(ctx, st, name, shape, ...): the PromQL for one target, shape checked
     against annotations.prometheus.type; records name in st.used.
       rate:     counter,   sum by (...) (rate(...)) * scale
+      total:    counter,   sum by (...) (increase(...[$__range])), for an
+                           instant stat target: the total over the dashboard's
+                           time range
       quantile: histogram, histogram_quantile(q, sum by (le, ...) (rate(<name>_bucket)))
       sum/max/min: gauge,  agg by (...) (max by (<identity>) (last_over_time(...))) + offset
     Gauges go through last_over_time so a series does not go stale between
@@ -77,6 +80,9 @@
 {%- if shape == "rate" -%}
 {%- if type != "counter" %}{{ dashboard_wrong_prometheus_type(name) }}{% endif -%}
 sum{{ by_clause(m, by) }} (rate({{ sel(m, "", matchers, per_target) }}[$__rate_interval])){{ scale }}
+{%- elif shape == "total" -%}
+{%- if type != "counter" %}{{ dashboard_wrong_prometheus_type(name) }}{% endif -%}
+sum{{ by_clause(m, by) }} (increase({{ sel(m, "", matchers, per_target) }}[$__range]))
 {%- elif shape == "quantile" -%}
 {%- if type != "histogram" %}{{ dashboard_wrong_prometheus_type(name) }}{% endif -%}
 histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "_bucket", matchers, per_target) }}[$__rate_interval])))
@@ -101,19 +107,22 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
 {{- out.series | join("|") -}}
 {%- endmacro -%}
 
-{#- brief(ctx, name or [names]): the metric briefs, joined, as a JSON string. -#}
-{%- macro brief(ctx, names) -%}
+{#- brief(ctx, name or [names], note): the metric briefs, joined, then note,
+    as a JSON string. -#}
+{%- macro brief(ctx, names, note="") -%}
 {%- set names = [names] if names is string else names -%}
 {%- set out = namespace(briefs=[]) -%}
 {%- for name in names -%}
 {{- check_metric(ctx, name) -}}
 {%- set out.briefs = out.briefs + [(ctx | selectattr("name", "equalto", name) | first).brief | trim] -%}
 {%- endfor -%}
-{{- out.briefs | join(" ") | tojson -}}
+{{- (out.briefs | join(" ") ~ (" " ~ note if note else "")) | tojson -}}
 {%- endmacro -%}
 
-{%- macro target(ref, e, legend) -%}
-{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "{{ e }}", "legendFormat": {{ legend | tojson }}, "range": true, "refId": "{{ ref }}" }
+{#- target(ref, e, legend, instant): a range query; instant=true, for a stat
+    panel, an instant query evaluated at the end of the time range. -#}
+{%- macro target(ref, e, legend, instant=false) -%}
+{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "{{ e }}", {% if instant %}"instant": true, {% endif %}"legendFormat": {{ legend | tojson }}, "range": {{ "false" if instant else "true" }}, "refId": "{{ ref }}" }
 {%- endmacro -%}
 
 {#- row(st, title): a full-width row; starts a new grid line. -#}
@@ -124,24 +133,41 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
 {%- set st.id = st.id + 1 -%}
 {%- endmacro -%}
 
-{#- panel(st, ...): a 12x8 time series panel; caller() renders the targets. -#}
-{%- macro panel(st, title, description, unit) -%}
+{#- panel(st, title, description, unit, type, w): a panel; caller() renders the
+    targets. type="timeseries" (default) is 12 wide and 8 high; type="stat" is
+    w wide (default 4) and 4 high, shows the last value of an instant target
+    (see target) and, unit "short", no decimals. A panel that does not fill the
+    line is followed by the next one on it; end every line of stat panels at
+    the full width (24), or the next row starts 8 grid units down. -#}
+{%- macro panel(st, title, description, unit, type="timeseries", w=0) -%}
+{%- set stat = type == "stat" -%}
+{%- set pw = w if w else (4 if stat else 12) -%}
+{%- set ph = 4 if stat else 8 -%}
     ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": {{ description }},
+{%- if stat %}
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, {% if unit == "short" %}"decimals": 0, {% endif %}"unit": "{{ unit }}" }, "overrides": [] },
+{%- else %}
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "{{ unit }}" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": {{ st.x }}, "y": {{ st.y }} },
+{%- endif %}
+      "gridPos": { "h": {{ ph }}, "w": {{ pw }}, "x": {{ st.x }}, "y": {{ st.y }} },
       "id": {{ st.id }},
       "interval": "$min_step",
+{%- if stat %}
+      "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+{%- else %}
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+{%- endif %}
       "targets": [
         {{ caller() }}
       ],
       "title": {{ title | tojson }},
-      "type": "timeseries"
+      "type": "{{ type }}"
     }
 {%- set st.id = st.id + 1 -%}
-{%- if st.x == 0 %}{% set st.x = 12 %}{% else %}{% set st.x = 0 %}{% set st.y = st.y + 8 %}{% endif -%}
+{%- set st.x = st.x + pw -%}
+{%- if st.x >= 24 %}{% set st.x = 0 %}{% set st.y = st.y + ph %}{% endif -%}
 {%- endmacro -%}
 
 {#- variable(name, label, selector, attr): a chained label-values query variable. -#}

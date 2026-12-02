@@ -15,7 +15,45 @@
 {%- set per_hour = " * 3600" -%}
 {%- set repo = ["github.org", "github.repo"] -%}
 {%- set author = [["github.pr.author", "=~", "$author"]] -%}
+{#- Summary row: stat panels, instant queries evaluated at the end of the time
+    range, over every selected target. Gauges are the last value (one process's
+    per metric identity, as in the panels below); counters the increase over
+    $__range, extrapolated at the range edges. Each line is 24 wide. -#}
+{%- set total_note = "Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals." -%}
+{%- set last_note = "Value at the end of the selected time range, summed over the selected targets." -%}
+{%- set unlabelled = [["github.pr.label", "=", ""]] + author -%}
 {{ m.head() }}
+{{ m.row(st, "Summary") }}
+{% call m.panel(st, "Open PRs (not draft)", m.brief(ctx, "github.pr.count", last_note), "short", type="stat", w=3) %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.count", "sum", matchers=[["github.pr.state", "=", "open"]] + unlabelled), "open", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "Draft PRs", m.brief(ctx, "github.pr.count", last_note), "short", type="stat", w=3) %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.count", "sum", matchers=[["github.pr.state", "=", "draft"]] + unlabelled), "draft", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "Open issues", m.brief(ctx, "github.issue.count", last_note), "short", type="stat", w=3) %}
+{{- m.target("A", m.expr(ctx, st, "github.issue.count", "sum", matchers=[["github.issue.state", "=", "open"]]), "open", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "Oldest open PR", m.brief(ctx, "github.pr.age", last_note), "s", type="stat", w=3) %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.age", "max"), "oldest", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "Oldest open issue", m.brief(ctx, "github.issue.age", last_note), "s", type="stat", w=3) %}
+{{- m.target("A", m.expr(ctx, st, "github.issue.age", "max"), "oldest", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "Open PRs by review status", m.brief(ctx, "github.pr.review_status", last_note), "short", type="stat", w=9) %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.review_status", "sum", by=["github.pr.review_status"]), "{{github.pr.review_status}}", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "PRs created", m.brief(ctx, "github.pr.created", total_note), "short", type="stat", w=6) %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.created", "total", matchers=author), "created", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "PRs merged", m.brief(ctx, "github.pr.merged", total_note), "short", type="stat", w=6) %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.merged", "total", matchers=author), "merged", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "PRs closed", m.brief(ctx, "github.pr.closed", total_note), "short", type="stat", w=6) %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.closed", "total", matchers=author), "closed", instant=true) -}}
+{% endcall %}
+{% call m.panel(st, "PRs automerged", m.brief(ctx, "github.pr.automerged", total_note), "short", type="stat", w=6) %}
+{{- m.target("A", m.expr(ctx, st, "github.pr.automerged", "total", matchers=author), "automerged", instant=true) -}}
+{% endcall %}
 {{ m.row(st, "Pull requests") }}
 {% call m.panel(st, "PRs created, merged and closed per hour", m.brief(ctx, ["github.pr.created", "github.pr.merged", "github.pr.closed"]), "short") %}
 {{- m.target("A", m.expr(ctx, st, "github.pr.created", "rate", matchers=author, scale=per_hour), "created") }},
