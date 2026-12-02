@@ -34,6 +34,10 @@ const (
 	// grafanaScrapeInterval is the Grafana Prometheus data source's default
 	// scrape interval, an input of $__rate_interval.
 	grafanaScrapeInterval = 15 * time.Second
+	// dashboardRange is the dashboards' default time range (now-24h) scaled,
+	// the value of $__range in the stat targets. Prometheus starts empty, so
+	// it covers every sample of a run.
+	dashboardRange = 24 * time.Hour / timeScale
 )
 
 // rangeRE matches a PromQL range selector [<window>].
@@ -66,19 +70,25 @@ type dashVariable struct {
 
 type dashPanel struct {
 	Title    string       `json:"title"`
+	Type     string       `json:"type"`
 	Interval string       `json:"interval"` // Min interval
 	Panels   []dashPanel  `json:"panels"`   // rows nest panels
 	Targets  []dashTarget `json:"targets"`
 }
 
 type dashTarget struct {
-	RefID string `json:"refId"`
-	Expr  string `json:"expr"`
+	RefID   string `json:"refId"`
+	Expr    string `json:"expr"`
+	Instant bool   `json:"instant"`
+	Range   bool   `json:"range"`
 }
 
-// panelTarget is one query of the dashboard, with its panel title.
+// panelTarget is one query of the dashboard, with its panel title. stat is
+// set for a target of a stat panel, instant for one Grafana sends as an
+// instant query (instant true, range false).
 type panelTarget struct {
 	panel, refID, expr, interval string
+	stat, instant                bool
 }
 
 var (
@@ -290,7 +300,10 @@ func collectTargets(panels []dashPanel) []panelTarget {
 	var out []panelTarget
 	for _, p := range panels {
 		for _, tg := range p.Targets {
-			out = append(out, panelTarget{panel: p.Title, refID: tg.RefID, expr: tg.Expr, interval: p.Interval})
+			out = append(out, panelTarget{
+				panel: p.Title, refID: tg.RefID, expr: tg.Expr, interval: p.Interval,
+				stat: p.Type == "stat", instant: tg.Instant && !tg.Range,
+			})
 		}
 		out = append(out, collectTargets(p.Panels)...)
 	}
@@ -299,13 +312,19 @@ func collectTargets(panels []dashPanel) []panelTarget {
 
 // checkPanelTarget runs one target as an instant query and fails the subtest
 // on a query error, an empty result, or only NaN values; with wantEmpty, on a
-// query error or any series. The message names the panel, refId, expanded
+// query error or any series. A range selector must be [$__rate_interval], or
+// [$__range] in an instant target, and a stat panel's targets must be instant
+// as Grafana sends them. The message names the panel, refId, expanded
 // expression and Prometheus response.
 func checkPanelTarget(t *testing.T, promURL string, pt panelTarget, vars map[string]string, wantEmpty bool) {
 	t.Helper()
+	if pt.stat && !pt.instant {
+		t.Errorf("panel %q refId %s: stat panel target is not an instant query (instant true, range false)\nexpr: %s", pt.panel, pt.refID, pt.expr)
+		return
+	}
 	for _, r := range rangeRE.FindAllStringSubmatch(pt.expr, -1) {
-		if r[1] != "$__rate_interval" {
-			t.Errorf("panel %q refId %s: range [%s] is not [$__rate_interval]\nexpr: %s", pt.panel, pt.refID, r[1], pt.expr)
+		if r[1] != "$__rate_interval" && (r[1] != "$__range" || !pt.instant) {
+			t.Errorf("panel %q refId %s: range [%s] is not [$__rate_interval], or [$__range] in an instant target\nexpr: %s", pt.panel, pt.refID, r[1], pt.expr)
 			return
 		}
 	}
@@ -320,7 +339,7 @@ func checkPanelTarget(t *testing.T, promURL string, pt panelTarget, vars map[str
 		return
 	}
 	window := promDuration(d)
-	withTime := map[string]string{"__rate_interval": window, "__interval": window}
+	withTime := map[string]string{"__rate_interval": window, "__interval": window, "__range": promDuration(dashboardRange)}
 	for k, v := range vars {
 		withTime[k] = v
 	}
