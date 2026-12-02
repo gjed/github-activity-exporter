@@ -71,5 +71,5 @@
 {%- endfor %}
 {% call m.tail("GitHub Activity", "github-activity-exporter", ["github", "generated"]) -%}
 {{ m.github_variables(ctx, st) }},
-{{ m.author_variable(ctx) -}}
+{{ m.author_variable() -}}
 {% endcall %}

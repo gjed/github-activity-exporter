@@ -90,7 +90,7 @@ Every panel query SHALL be built from the metric's `annotations.prometheus.name`
 
 ### Requirement: Author variable on PR dashboards
 
-The KPI and PR dashboards SHALL have a multi-select `author` variable, All by default with the value `.*`, listing the values of `github.pr.author` of `github.pr.count`. Every PR panel of a metric that declares `github.pr.author` SHALL filter by `github.pr.author=~"$author"`. A panel of a metric that does not declare it (`github.pr.age`, `github.pr.review_status`) SHALL NOT, and `make generate` SHALL fail if one does.
+The KPI and PR dashboards SHALL have a multi-select `author` variable, All by default with the value `.*`, listing the values of `github.pr.author` of every series that has it. Every PR panel of a metric that declares `github.pr.author` SHALL filter by `github.pr.author=~"$author"`. A panel of a metric that does not declare it (`github.pr.age`, `github.pr.review_status`) SHALL NOT, and `make generate` SHALL fail if one does.
 
 #### Scenario: Select an author
 

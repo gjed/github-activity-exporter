@@ -68,5 +68,5 @@
 {%- endfor %}
 {% call m.tail("GitHub Activity PRs", "github-activity-prs", ["github", "generated"]) -%}
 {{ m.github_variables(ctx, st) }},
-{{ m.author_variable(ctx) -}}
+{{ m.author_variable() -}}
 {% endcall %}

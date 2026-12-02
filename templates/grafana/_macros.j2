@@ -186,15 +186,13 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
 {{ variable("repo", "github.repo", '{job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"!=""}', "github.repo") }}
 {%- endmacro -%}
 
-{#- author_variable(ctx): the logins of github.pr.author, from github.pr.count,
-    the only PR metric with a series for every repo and cycle. Series recorded
-    without the attribute are not listed, and the All value (.*) does not
-    exclude them. -#}
-{%- macro author_variable(ctx) -%}
-{{- check_metric(ctx, "github.pr.count") -}}
-{%- set count = ctx | selectattr("name", "equalto", "github.pr.count") | first -%}
-{%- if "github.pr.author" not in (count.attributes | map(attribute="key") | list) %}{{ dashboard_label_not_on_metric("github.pr.author") }}{% endif -%}
-{{ variable("author", "github.pr.author", '{"' ~ count.annotations.prometheus.name ~ '", job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"=~"$repo", "github.pr.author"!=""}', "github.pr.author") }}
+{#- author_variable(): the logins of github.pr.author, from every series that
+    has the label, as org and repo do: an author whose PRs open and close
+    between two scans has counter and histogram series but no github.pr.count
+    series. Series recorded without the attribute are not listed, and the All
+    value (.*) does not exclude them. -#}
+{%- macro author_variable() -%}
+{{ variable("author", "github.pr.author", '{job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"=~"$repo", "github.pr.author"!=""}', "github.pr.author") }}
 {%- endmacro -%}
 
 {#- textbox(name, label, default, description): a text box variable. The chart
