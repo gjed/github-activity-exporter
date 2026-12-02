@@ -41,7 +41,7 @@ func TestPRCollector_AgeBucket(t *testing.T) {
 	now := time.Now()
 	rm := collectPRs(t, ageNodes(now), false, sinceAll(oneRepo, now.Add(-time.Hour)), now)
 
-	assertSeries(t, rm, semconv.MetricGitHubPrAgeBucket, map[string]int64{
+	assertSeries(t, rm, semconv.MetricGitHubPrOpenByAge, map[string]int64{
 		ageSeries("<1d", "", "open"):           1,
 		ageSeries("<1d", "renovate", "open"):   1,
 		ageSeries("1-7d", "", "open"):          1,
@@ -61,7 +61,7 @@ func TestPRCollector_AgeBucketIgnoresAuthor(t *testing.T) {
 	off := collectPRs(t, ageNodes(now), false, since, now)
 	on := collectPRs(t, ageNodes(now), true, since, now)
 
-	assertSeries(t, on, semconv.MetricGitHubPrAgeBucket, intSeries(t, off, semconv.MetricGitHubPrAgeBucket))
+	assertSeries(t, on, semconv.MetricGitHubPrOpenByAge, intSeries(t, off, semconv.MetricGitHubPrOpenByAge))
 	assertSeries(t, off, semconv.MetricGitHubPrCount, map[string]int64{
 		tgtRepo + "github.pr.state=open,github.repo=repo":                           4,
 		tgtRepo + "github.pr.label=renovate,github.pr.state=open,github.repo=repo":  2,

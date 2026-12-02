@@ -47,9 +47,9 @@ func runOpenCycle(t *testing.T, meter metric.Meter, cfg collector.PRCollectorCon
 	}
 }
 
-// TestLiveCheck_PROpenBreakdown pushes github.pr.age_bucket, and
+// TestLiveCheck_PROpenBreakdown pushes github.pr.open.by_age, and
 // github.pr.checks with collection.pr_checks on, over OTLP: every case
-// conforms, github.pr.age_bucket is always there, and the checks gauge and its
+// conforms, github.pr.open.by_age is always there, and the checks gauge and its
 // attributes only with the setting on.
 func TestLiveCheck_PROpenBreakdown(t *testing.T) {
 	for _, on := range []bool{false, true} {
@@ -64,8 +64,8 @@ func TestLiveCheck_PROpenBreakdown(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if stats.SeenRegistryMetrics[sc.MetricGitHubPrAgeBucket] == 0 {
-				t.Errorf("live-check did not see %s", sc.MetricGitHubPrAgeBucket)
+			if stats.SeenRegistryMetrics[sc.MetricGitHubPrOpenByAge] == 0 {
+				t.Errorf("live-check did not see %s", sc.MetricGitHubPrOpenByAge)
 			}
 			if got := stats.SeenRegistryMetrics[sc.MetricGitHubPrChecks] > 0; got != on {
 				t.Errorf("live-check saw %s = %v, want %v", sc.MetricGitHubPrChecks, got, on)
@@ -105,10 +105,10 @@ func TestPrometheusLiveCheck_PROpenBreakdown(t *testing.T) {
 			families := scrapeWith(t, func(t *testing.T, m metric.Meter) {
 				runOpenCycle(t, m, collector.PRCollectorConfig{PRChecks: on})
 			})
-			buckets := labelValues(families[sc.MetricGitHubPrAgeBucket], sc.AttrGitHubPrAgeBucket)
+			buckets := labelValues(families[sc.MetricGitHubPrOpenByAge], sc.AttrGitHubPrAgeBucket)
 			for _, b := range []string{"<1d", "1-7d", "7-30d", "30-90d", "90d+"} {
 				if !buckets[b] {
-					t.Errorf("%s lacks bucket %q: %v", sc.MetricGitHubPrAgeBucket, b, buckets)
+					t.Errorf("%s lacks bucket %q: %v", sc.MetricGitHubPrOpenByAge, b, buckets)
 				}
 			}
 			f := families[sc.MetricGitHubPrChecks]

@@ -19,10 +19,6 @@ const (
 	// Age of an open pull request in seconds (time since creation).
 	// Instrument: gauge, Unit: s, Stability: development
 	MetricGitHubPrAge = "github.pr.age"
-// MetricGitHubPrAgeBucket is the metric name for github.pr.age_bucket.
-	// Number of open pull requests grouped by age bucket.
-	// Instrument: gauge, Unit: {pr}, Stability: development
-	MetricGitHubPrAgeBucket = "github.pr.age_bucket"
 // MetricGitHubPrAutomerged is the metric name for github.pr.automerged.
 	// Total number of pull requests merged via automerge.
 	// Instrument: counter, Unit: {pr}, Stability: development
@@ -59,6 +55,10 @@ const (
 	// Number of pull requests merged.
 	// Instrument: counter, Unit: {pr}, Stability: development
 	MetricGitHubPrMerged = "github.pr.merged"
+// MetricGitHubPrOpenByAge is the metric name for github.pr.open.by_age.
+	// Number of open pull requests grouped by age bucket.
+	// Instrument: gauge, Unit: {pr}, Stability: development
+	MetricGitHubPrOpenByAge = "github.pr.open.by_age"
 // MetricGitHubPrReviewStatus is the metric name for github.pr.review_status.
 	// Number of open pull requests grouped by review status.
 	// Instrument: gauge, Unit: {pr}, Stability: development
@@ -115,7 +115,6 @@ var Metrics = []MetricDef{
 	{Name: MetricGitHubIssueAge, Instrument: "gauge", Unit: "s"},
 	{Name: MetricGitHubIssueCount, Instrument: "updowncounter", Unit: "{issue}"},
 	{Name: MetricGitHubPrAge, Instrument: "gauge", Unit: "s"},
-	{Name: MetricGitHubPrAgeBucket, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricGitHubPrAutomerged, Instrument: "counter", Unit: "{pr}"},
 	{Name: MetricGitHubPrChecks, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricGitHubPrCloseDuration, Instrument: "histogram", Unit: "s"},
@@ -125,6 +124,7 @@ var Metrics = []MetricDef{
 	{Name: MetricGitHubPrLinesAdded, Instrument: "histogram", Unit: "{line}"},
 	{Name: MetricGitHubPrLinesRemoved, Instrument: "histogram", Unit: "{line}"},
 	{Name: MetricGitHubPrMerged, Instrument: "counter", Unit: "{pr}"},
+	{Name: MetricGitHubPrOpenByAge, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricGitHubPrReviewStatus, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricGitHubExporterApiErrors, Instrument: "counter", Unit: "{error}"},
 	{Name: MetricGitHubExporterApiRateLimitRemaining, Instrument: "gauge", Unit: "{request}"},

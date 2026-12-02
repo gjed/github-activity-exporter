@@ -291,12 +291,12 @@ func NewPRCollector(
 		return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubPrReviewStatus, err)
 	}
 
-	c.ageBucket, err = meter.Int64ObservableGauge(semconv.MetricGitHubPrAgeBucket,
+	c.ageBucket, err = meter.Int64ObservableGauge(semconv.MetricGitHubPrOpenByAge,
 		metric.WithDescription("Open PRs grouped by age bucket."),
 		metric.WithUnit("{pr}"),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubPrAgeBucket, err)
+		return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubPrOpenByAge, err)
 	}
 
 	if cfg.PRChecks {

@@ -240,11 +240,11 @@ metrics:
       - ref: github.pr.review_status
         requirement_level: required
 
-  - name: github.pr.age_bucket
+  - name: github.pr.open.by_age
     instrument: gauge
     annotations:
       prometheus:
-        name: github.pr.age_bucket
+        name: github.pr.open.by_age
         type: gauge
     unit: "{pr}"
     stability: development

@@ -144,7 +144,7 @@ func TestPRCollector_ChecksOffSeriesUnchanged(t *testing.T) {
 
 	assertSeries(t, off, semconv.MetricGitHubPrChecks, map[string]int64{})
 	for _, name := range []string{
-		semconv.MetricGitHubPrCount, semconv.MetricGitHubPrReviewStatus, semconv.MetricGitHubPrAgeBucket,
+		semconv.MetricGitHubPrCount, semconv.MetricGitHubPrReviewStatus, semconv.MetricGitHubPrOpenByAge,
 		semconv.MetricGitHubPrCreated, semconv.MetricGitHubPrMerged, semconv.MetricGitHubPrClosed, semconv.MetricGitHubPrAutomerged,
 	} {
 		assertSeries(t, off, name, intSeries(t, on, name))

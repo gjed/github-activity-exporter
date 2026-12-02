@@ -357,12 +357,12 @@ When `collection.pr_merged_by` is on for a target, `github.pr.merged` SHALL carr
 
 ### Requirement: Open PR age buckets
 
-The system SHALL export gauge `github.pr.age_bucket`, the number of open selected PRs of a repo per age bucket, from the open scan and with no extra request. The age is the time since the PR's `createdAt` when the open scan reads it. The buckets SHALL be fixed: `<1d`, `1-7d`, `7-30d`, `30-90d` and `90d+`, each including its lower bound and excluding its upper bound. Each data point SHALL carry `github.pr.age_bucket` and `github.pr.state` (`open` or `draft`), and a data point per label SHALL carry `github.pr.label` as `github.pr.count` does. A bucket with no PR SHALL have no data point. The gauge SHALL NOT carry `github.pr.author`. Its presence SHALL NOT change the series or values of any other metric.
+The system SHALL export gauge `github.pr.open.by_age`, the number of open selected PRs of a repo per age bucket, from the open scan and with no extra request. The age is the time since the PR's `createdAt` when the open scan reads it. The buckets SHALL be fixed: `<1d`, `1-7d`, `7-30d`, `30-90d` and `90d+`, each including its lower bound and excluding its upper bound. Each data point SHALL carry `github.pr.age_bucket` and `github.pr.state` (`open` or `draft`), and a data point per label SHALL carry `github.pr.label` as `github.pr.count` does. A bucket with no PR SHALL have no data point. The gauge SHALL NOT carry `github.pr.author`. Its presence SHALL NOT change the series or values of any other metric.
 
 #### Scenario: PRs in several buckets
 
 - **WHEN** a repo has open PRs of 2 hours, 3 days and 100 days
-- **THEN** `github.pr.age_bucket` is 1 for each of `<1d`, `1-7d` and `90d+`, with `github.pr.state="open"`
+- **THEN** `github.pr.open.by_age` is 1 for each of `<1d`, `1-7d` and `90d+`, with `github.pr.state="open"`
 
 #### Scenario: Bucket boundaries
 
@@ -372,12 +372,12 @@ The system SHALL export gauge `github.pr.age_bucket`, the number of open selecte
 #### Scenario: State and label dimensions
 
 - **WHEN** a repo has a draft PR of 2 days with the label `renovate`
-- **THEN** `github.pr.age_bucket` has a point with `1-7d`, `github.pr.state="draft"` and no label, and one with the same and `github.pr.label="renovate"`
+- **THEN** `github.pr.open.by_age` has a point with `1-7d`, `github.pr.state="draft"` and no label, and one with the same and `github.pr.label="renovate"`
 
 #### Scenario: Author setting does not split it
 
 - **WHEN** `collection.pr_author` is on
-- **THEN** `github.pr.age_bucket` carries no `github.pr.author`
+- **THEN** `github.pr.open.by_age` carries no `github.pr.author`
 
 #### Scenario: No request for the age
 
@@ -405,7 +405,7 @@ The system SHALL read the boolean `collection.pr_checks` at the top level as the
 
 ### Requirement: PR checks and mergeability gauge
 
-When `collection.pr_checks` is on for a target, the open scan SHALL read each open PR's `mergeable` and the `state` of its head commit's `statusCheckRollup`, and the system SHALL export gauge `github.pr.checks`, the number of open selected PRs per `github.pr.checks_state`, `github.pr.mergeable`, `github.pr.state` and, per label, `github.pr.label`, as `github.pr.age_bucket` does. `github.pr.checks_state` SHALL be `success`, `failure`, `pending` or `error` for the rollup states `SUCCESS`, `FAILURE`, `PENDING` and `ERROR`, `pending` for `EXPECTED`, and `none` for a PR whose head commit has no rollup. `github.pr.mergeable` SHALL be `mergeable`, `conflicting` or `unknown` for `MERGEABLE`, `CONFLICTING` and `UNKNOWN`. A combination with no PR SHALL have no data point. The gauge SHALL NOT carry `github.pr.author`. When off, no metric SHALL carry `github.pr.checks_state` or `github.pr.mergeable`, and every other metric SHALL export the same series and values as before.
+When `collection.pr_checks` is on for a target, the open scan SHALL read each open PR's `mergeable` and the `state` of its head commit's `statusCheckRollup`, and the system SHALL export gauge `github.pr.checks`, the number of open selected PRs per `github.pr.checks_state`, `github.pr.mergeable`, `github.pr.state` and, per label, `github.pr.label`, as `github.pr.open.by_age` does. `github.pr.checks_state` SHALL be `success`, `failure`, `pending` or `error` for the rollup states `SUCCESS`, `FAILURE`, `PENDING` and `ERROR`, `pending` for `EXPECTED`, and `none` for a PR whose head commit has no rollup. `github.pr.mergeable` SHALL be `mergeable`, `conflicting` or `unknown` for `MERGEABLE`, `CONFLICTING` and `UNKNOWN`. A combination with no PR SHALL have no data point. The gauge SHALL NOT carry `github.pr.author`. When off, no metric SHALL carry `github.pr.checks_state` or `github.pr.mergeable`, and every other metric SHALL export the same series and values as before.
 
 #### Scenario: Checks and mergeability recorded
 

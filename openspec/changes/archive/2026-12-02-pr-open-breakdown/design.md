@@ -8,12 +8,12 @@
 
 - **New gauges, not attributes on `github.pr.count`.** With N labels and A authors, `github.pr.count` has at most 2 × (N+1) series per repo (state open or draft, the label or none), times A with `collection.pr_author`. An age bucket (5) and a checks and mergeable pair (5 × 3) as attributes would multiply that by 5 and by 15: for N = 20 and A = 10 that is 420 series per repo today, 2,100 with the age bucket and 6,300 with the checks, so one repo alone passes the 2,000 attribute sets the SDK allows per instrument, and past it every new set, of every repo and target, goes to one overflow series and `github.pr.count` undercounts without an error. Separate gauges are additive (`sum` over a breakdown is the open PR count of its group), do not multiply the author, and have their own limit, so a large breakdown cannot push `github.pr.count` into overflow. Worst cases per repo, independent of A:
 
-  - `github.pr.age_bucket`: 5 buckets × 2 states × (N+1) = 10 × (N+1), 210 for N = 20.
+  - `github.pr.open.by_age`: 5 buckets × 2 states × (N+1) = 10 × (N+1), 210 for N = 20.
   - `github.pr.checks`: 5 × 3 × 2 × (N+1) = 30 × (N+1), 630 for N = 20.
 
   Only the combinations that occur are observed, so a repo has at most one series per (open PR, label) pair of each state, and a repo with no open PR has none. A missing series means zero.
 
-- **Names.** `github.pr.age_bucket` follows `github.pr.review_status`: a `{pr}` gauge named after its attribute, and it cannot be read as `github.pr.age`, the age in seconds of the oldest PR. `github.pr.checks` is a `{pr}` gauge with the two attributes it breaks down by. Neither needs a suffix; the registry name is the stored name.
+- **Names.** `github.pr.open.by_age` counts open PRs by `github.pr.age_bucket`. It is not named after its attribute like `github.pr.review_status`: a name ending in `_bucket` is reserved by Prometheus for histogram buckets (promtool flags it, Grafana offers `histogram_quantile` on it), and it must not read as `github.pr.age`, the age in seconds of the oldest PR. `github.pr.checks` is a `{pr}` gauge with the two attributes it breaks down by. Neither needs a suffix; the registry name is the stored name.
 
 - **One checks gauge for both attributes.** Checks state and mergeability are one question, "why is this PR not merged" (red CI, a conflict, or neither): a joint gauge answers "conflicting and green" and costs 15 series per group instead of 8, and either attribute alone is a `sum by`.
 

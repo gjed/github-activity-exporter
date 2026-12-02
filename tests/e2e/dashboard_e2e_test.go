@@ -310,7 +310,7 @@ func TestDashboardGaugesAcrossInstances(t *testing.T) {
 	}
 }
 
-// checkOpenBreakdown checks github.pr.age_bucket and github.pr.checks against
+// checkOpenBreakdown checks github.pr.open.by_age and github.pr.checks against
 // fixturePRs, over the points with no label, which count each PR once: repo-a
 // has a 48h-old and a 24h-old open PR and a 5h-old draft, repo-b a 2h-old
 // open PR; their checks are success, failure, none (draft) and pending.
@@ -320,8 +320,8 @@ func checkOpenBreakdown(t *testing.T, promURL string) {
 		metric, attr, value string
 		want                float64
 	}{
-		{"github.pr.age_bucket", "github.pr.age_bucket", "<1d", 2},
-		{"github.pr.age_bucket", "github.pr.age_bucket", "1-7d", 2},
+		{"github.pr.open.by_age", "github.pr.age_bucket", "<1d", 2},
+		{"github.pr.open.by_age", "github.pr.age_bucket", "1-7d", 2},
 		{"github.pr.checks", "github.pr.checks_state", "success", 1},
 		{"github.pr.checks", "github.pr.checks_state", "failure", 1},
 		{"github.pr.checks", "github.pr.checks_state", "pending", 1},
