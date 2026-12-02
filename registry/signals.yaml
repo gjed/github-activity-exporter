@@ -190,6 +190,8 @@ metrics:
         requirement_level: required
       - ref: github.pr.author
         requirement_level: opt_in
+      - ref: github.pr.merged_by
+        requirement_level: opt_in
 
   - name: github.pr.closed
     instrument: counter

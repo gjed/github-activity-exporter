@@ -11,6 +11,7 @@ const (
 {% for attr in group.attributes %}
 {%- set id = attr.name | pascal_case_const
              | replace("Reviewstatus", "ReviewStatus")
+             | replace("Mergedby", "MergedBy")
              | replace("Ratelimit", "RateLimit")
              | replace("Githubexporter", "GitHubExporter")
              | replace("Failedrepos", "FailedRepos")

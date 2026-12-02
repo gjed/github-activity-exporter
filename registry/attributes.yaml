@@ -55,6 +55,16 @@ attributes:
       Absent for a PR whose author account was deleted.
     examples: ["octocat", "renovate"]
 
+  - key: github.pr.merged_by
+    type: string
+    stability: development
+    brief: Login of the user who merged the pull request, as the GitHub GraphQL API returns it.
+    note: >
+      Recorded only when the target sets collection.pr_merged_by, on
+      github.pr.merged; one value per distinct merger. Absent for a PR whose
+      merger account was deleted.
+    examples: ["octocat", "github-actions"]
+
   - key: github.pr.review_status
     type:
       allow_custom_values: false

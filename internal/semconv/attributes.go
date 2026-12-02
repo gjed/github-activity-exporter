@@ -40,6 +40,10 @@ const (
 	// A label applied to the pull request.
 	// Stability: development
 	AttrGitHubPrLabel = "github.pr.label"
+// AttrGitHubPrMergedBy is the key for the github.pr.merged_by attribute.
+	// Login of the user who merged the pull request, as the GitHub GraphQL API returns it.
+	// Stability: development
+	AttrGitHubPrMergedBy = "github.pr.merged_by"
 // AttrGitHubPrReviewStatus is the key for the github.pr.review_status attribute.
 	// Aggregate review status of the pull request.
 	// Stability: development
@@ -121,6 +125,8 @@ AttrGitHubApiRateLimitResourceOther = "other"
 // Values for github.issue.state
 AttrGitHubIssueStateOpen = "open"
 AttrGitHubIssueStateClosed = "closed"
+
+
 
 
 
