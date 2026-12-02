@@ -108,7 +108,7 @@ The setting needs more of GitHub than the rest: the rollup needs read access to 
 | `github.pr.open.by_age` | 5 × 2 × (N + 1)     | 210    |
 | `github.pr.checks`      | 5 × 3 × 2 × (N + 1) | 630    |
 
-Only combinations that occur are exported, so a repo has at most one series per open PR and label of each state, and none without open PRs. The 2,000 sets are counted across all targets of the process: on a large org, where the worst cases add up, past it the by-bucket and by-checks panels undercount without an error, and `github.pr.count` is not affected. Watch the active series of your backend after enabling `collection.pr_checks`.
+Only combinations that occur are exported, so a repo has at most one series per open PR and label of each state, and none without open PRs. The 2,000 sets are counted across all targets of the process: on a large org, where the worst cases add up, past it the by-bucket and by-checks panels undercount without an error, and `github.pr.count` is not affected. `github.pr.open.by_age` is always on, with no setting to turn it off, so this applies from the upgrade that adds it, with no config change: an org whose open PRs, states and labels add up to more than 2,000 combinations across its repos undercounts on the by-age panels without an error. Watch the active series of your backend after upgrading and after enabling `collection.pr_checks`.
 
 ## Metric naming
 
