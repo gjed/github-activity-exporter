@@ -590,6 +590,56 @@ func TestLoad(t *testing.T) {
 			errContains: "collection.pr_merged_by",
 		},
 		{
+			name: "collection.pr_checks defaults to false",
+			file: "testdata/pat_token.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if cfg.Targets[0].PRChecks() {
+					t.Error("PRChecks() = true, want false")
+				}
+			},
+		},
+		{
+			name: "collection.pr_checks global default and target override",
+			file: "testdata/pr_checks.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				want := map[string]bool{"inherits": true, "override": false}
+				for _, tg := range cfg.Targets {
+					if got := tg.PRChecks(); got != want[tg.Name] {
+						t.Errorf("target %q: PRChecks() = %v, want %v", tg.Name, got, want[tg.Name])
+					}
+					if tg.PRAuthor() || tg.PRMergedBy() {
+						t.Errorf("target %q: PRAuthor() or PRMergedBy() = true, want false", tg.Name)
+					}
+				}
+			},
+		},
+		{
+			name:    "collection.pr_checks from env",
+			file:    "testdata/pat_token.yaml",
+			envVars: map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_PR_CHECKS": "true"},
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if !cfg.Targets[0].PRChecks() {
+					t.Error("PRChecks() = false, want true")
+				}
+			},
+		},
+		{
+			name:        "collection.pr_checks non-boolean is error",
+			file:        "testdata/pr_checks_bad.yaml",
+			wantErr:     true,
+			errContains: "pr_checks",
+		},
+		{
+			name:        "top-level collection.pr_checks non-boolean in env is error",
+			file:        "testdata/pat_token.yaml",
+			envVars:     map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_PR_CHECKS": "maybe"},
+			wantErr:     true,
+			errContains: "collection.pr_checks",
+		},
+		{
 			name: "telemetry defaults",
 			file: "testdata/pat_token.yaml",
 			check: func(t *testing.T, cfg *config.Config) {

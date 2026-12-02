@@ -119,6 +119,8 @@ type Collection struct {
 	PRAuthor bool `mapstructure:"pr_author"`
 	// PRMergedBy is the default of TargetCollection.PRMergedBy. Defaults to false.
 	PRMergedBy bool `mapstructure:"pr_merged_by"`
+	// PRChecks is the default of TargetCollection.PRChecks. Defaults to false.
+	PRChecks bool `mapstructure:"pr_checks"`
 }
 
 // TargetCollection holds the collection settings of one target.
@@ -136,6 +138,10 @@ type TargetCollection struct {
 	// counter. nil in the file; Load sets it to the top-level
 	// collection.pr_merged_by.
 	PRMergedBy *bool `mapstructure:"pr_merged_by"`
+	// PRChecks makes the open PR scan read each PR's status check rollup and
+	// mergeability for the github.pr.checks gauge. nil in the file; Load
+	// sets it to the top-level collection.pr_checks.
+	PRChecks *bool `mapstructure:"pr_checks"`
 }
 
 // DefaultConcurrency is the collection concurrency when neither the top
@@ -197,6 +203,11 @@ func (t Target) PRAuthor() bool {
 // PRMergedBy returns Collection.PRMergedBy, or false when unset. Load always sets it.
 func (t Target) PRMergedBy() bool {
 	return t.Collection.PRMergedBy != nil && *t.Collection.PRMergedBy
+}
+
+// PRChecks returns Collection.PRChecks, or false when unset. Load always sets it.
+func (t Target) PRChecks() bool {
+	return t.Collection.PRChecks != nil && *t.Collection.PRChecks
 }
 
 // BatchSize returns GraphQLBatchSize, or DefaultGraphQLBatchSize when unset.
@@ -300,6 +311,7 @@ func Load(path string) (*Config, error) {
 	v.SetDefault("collection.concurrency", DefaultConcurrency)
 	v.SetDefault("collection.pr_author", false)
 	v.SetDefault("collection.pr_merged_by", false)
+	v.SetDefault("collection.pr_checks", false)
 	v.SetDefault("export.interval", "60s")
 	v.SetDefault("export.otlp.protocol", "http")
 	v.SetDefault("export.prometheus.listen_address", ":9090")
@@ -362,6 +374,10 @@ func Load(path string) (*Config, error) {
 		if cfg.Targets[i].Collection.PRMergedBy == nil {
 			b := cfg.Collection.PRMergedBy
 			cfg.Targets[i].Collection.PRMergedBy = &b
+		}
+		if cfg.Targets[i].Collection.PRChecks == nil {
+			b := cfg.Collection.PRChecks
+			cfg.Targets[i].Collection.PRChecks = &b
 		}
 	}
 
