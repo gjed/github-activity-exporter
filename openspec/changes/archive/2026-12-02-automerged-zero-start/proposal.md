@@ -21,4 +21,4 @@ None.
 ## Impact
 
 - `internal/collector/pr.go`, its tests, `templates/grafana/dashboard.json.j2` and the generated dashboards, `docs/dashboards.md`, `docs/metrics.md`, `tests/e2e/dashboard_test.go`.
-- Cardinality: no new series beyond those that appear today after a repo's first automerge; they appear at the first cycle instead.
+- Cardinality: a zero series for each repo with no automerge, and with `collection.pr_author` for each author with an open PR or an event in a repo, as the other three counters already have; the series that appear today after a repo's first automerge appear at the first cycle instead.
