@@ -58,7 +58,7 @@
     }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "description": "Age of an open pull request in seconds (time since creation). Value at the end of the selected time range, summed over the selected targets.",
+      "description": "Age of an open pull request in seconds (time since creation). Value at the end of the selected time range, the largest over the selected targets.",
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "unit": "s" }, "overrides": [] },
       "gridPos": { "h": 4, "w": 3, "x": 9, "y": 1 },
       "id": 5,
@@ -72,7 +72,7 @@
     }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "description": "Age of the oldest open GitHub issue in seconds (time since creation). Value at the end of the selected time range, summed over the selected targets.",
+      "description": "Age of the oldest open GitHub issue in seconds (time since creation). Value at the end of the selected time range, the largest over the selected targets.",
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "unit": "s" }, "overrides": [] },
       "gridPos": { "h": 4, "w": 3, "x": 12, "y": 1 },
       "id": 6,
@@ -100,7 +100,7 @@
     }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "description": "Number of pull requests created. Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals.",
+      "description": "Number of pull requests created. Total over the selected time range: increase() extrapolated to the range edges, shown without decimals. A series\u0027 first increment is not counted: the first automerged PR of a repo after the exporter starts, and with collection.pr_author an author\u0027s first events in a repo when the author has no open PR there.",
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
       "gridPos": { "h": 4, "w": 6, "x": 0, "y": 5 },
       "id": 8,
@@ -114,7 +114,7 @@
     }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "description": "Number of pull requests merged. Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals.",
+      "description": "Number of pull requests merged. Total over the selected time range: increase() extrapolated to the range edges, shown without decimals. A series\u0027 first increment is not counted: the first automerged PR of a repo after the exporter starts, and with collection.pr_author an author\u0027s first events in a repo when the author has no open PR there.",
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
       "gridPos": { "h": 4, "w": 6, "x": 6, "y": 5 },
       "id": 9,
@@ -128,7 +128,7 @@
     }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "description": "Number of pull requests closed without being merged. Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals.",
+      "description": "Number of pull requests closed without being merged. Total over the selected time range: increase() extrapolated to the range edges, shown without decimals. A series\u0027 first increment is not counted: the first automerged PR of a repo after the exporter starts, and with collection.pr_author an author\u0027s first events in a repo when the author has no open PR there.",
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 5 },
       "id": 10,
@@ -142,7 +142,7 @@
     }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "description": "Total number of pull requests merged via automerge. Total over the selected time range: increase() extrapolated to the range edges, so it can differ from the exact count by a fraction of an event; shown without decimals.",
+      "description": "Total number of pull requests merged via automerge. Total over the selected time range: increase() extrapolated to the range edges, shown without decimals. A series\u0027 first increment is not counted: the first automerged PR of a repo after the exporter starts, and with collection.pr_author an author\u0027s first events in a repo when the author has no open PR there.",
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, "decimals": 0, "unit": "short" }, "overrides": [] },
       "gridPos": { "h": 4, "w": 6, "x": 18, "y": 5 },
       "id": 11,
