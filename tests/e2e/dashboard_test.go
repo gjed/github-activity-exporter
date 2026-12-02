@@ -195,6 +195,9 @@ func runDashboardQueries(t *testing.T, promURL string, selfTelemetry bool) {
 			if len(targets) == 0 {
 				t.Fatal("dashboard has no panel targets")
 			}
+			if file == kpiDashboard && !slices.ContainsFunc(targets, func(pt panelTarget) bool { return pt.stat }) {
+				t.Error("KPI dashboard has no stat panel target")
+			}
 			for _, pt := range targets {
 				readsSelf := readsAny(pt.expr, self)
 				if readsSelf && file == kpiDashboard {
@@ -484,6 +487,103 @@ func TestDashboardLinks(t *testing.T) {
 				if !slices.Contains(d.Tags, tag) {
 					t.Errorf("dashboard does not carry its link tag %q: tags %v", tag, d.Tags)
 				}
+			}
+		})
+	}
+}
+
+// eventTotals is the number of PR events the mock recorded, and the number of
+// event scans that recorded them.
+type eventTotals struct {
+	created, merged, closed, automerged float64
+	scans                               int
+}
+
+// recordedEvents counts the events of the PRs the mock recorded in answer to
+// event scans: every recorded PR is created, a merged one is merged, and
+// automerged when no review approved it, a closed one is closed. The PRs of
+// one scan of one repo share their creation time.
+func recordedEvents(m *mockGitHub) eventTotals {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var e eventTotals
+	for _, prs := range m.eventPRs {
+		scans := make(map[time.Time]bool)
+		for _, pr := range prs {
+			scans[pr.CreatedAt] = true
+			e.created++
+			switch {
+			case pr.MergedAt != nil:
+				e.merged++
+				if !slices.ContainsFunc(pr.Reviews.Nodes, func(r gqlReviewState) bool { return r.State == "APPROVED" }) {
+					e.automerged++
+				}
+			case pr.State == "CLOSED":
+				e.closed++
+			}
+		}
+		e.scans = max(e.scans, len(scans))
+	}
+	return e
+}
+
+// checkSummaryTotals runs the counter stats of the KPI dashboard's Summary row
+// and compares each total with the events the mock recorded. An event is
+// counted one cycle after the mock records it, so the total may trail the
+// recorded events by up to two scans' worth; increase() extrapolates to the
+// range edges by a fraction of an interval's events. Anything beyond that
+// (doubled series, a missing author, a wrong window) fails.
+func checkSummaryTotals(t *testing.T, promURL string, mock *mockGitHub) {
+	t.Helper()
+	d, vars := loadDashboard(t, kpiDashboard)
+	for _, v := range d.Templating.List {
+		if v.Type == "query" {
+			if err := resolveVariable(promURL, v, vars); err != nil {
+				t.Fatalf("variable %q: %v", v.Name, err)
+			}
+		}
+	}
+	vars["__range"] = promDuration(dashboardRange)
+
+	const minScans = 6
+	deadline := time.Now().Add(pollDeadline)
+	for recordedEvents(mock).scans < minScans {
+		if time.Now().After(deadline) {
+			t.Fatalf("after %s, the mock recorded %d event scans, want %d", pollDeadline, recordedEvents(mock).scans, minScans)
+		}
+		time.Sleep(time.Second)
+	}
+
+	targets := collectTargets(d.Panels)
+	for _, c := range []struct {
+		metric string
+		count  func(eventTotals) float64
+	}{
+		{"github.pr.created", func(e eventTotals) float64 { return e.created }},
+		{"github.pr.merged", func(e eventTotals) float64 { return e.merged }},
+		{"github.pr.closed", func(e eventTotals) float64 { return e.closed }},
+		{"github.pr.automerged", func(e eventTotals) float64 { return e.automerged }},
+	} {
+		t.Run(c.metric, func(t *testing.T) {
+			i := slices.IndexFunc(targets, func(pt panelTarget) bool {
+				return pt.stat && strings.Contains(pt.expr, `increase({"`+c.metric+`"`)
+			})
+			if i < 0 {
+				t.Fatalf("no stat target increases %s", c.metric)
+			}
+			expr, err := expandVars(targets[i].expr, vars)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := recordedEvents(mock)
+			got := instantValue(t, promURL, expr)
+			after := recordedEvents(mock)
+
+			perScan := c.count(before) / float64(before.scans)
+			low, high := c.count(before)-2*perScan-1, c.count(after)*1.1+1
+			t.Logf("panel %q: total %.2f, mock recorded %v..%v events in %d..%d scans, accept %.2f..%.2f", targets[i].panel, got, c.count(before), c.count(after), before.scans, after.scans, low, high)
+			if got < low || got > high {
+				t.Errorf("total %.2f outside %.2f..%.2f\nexpr: %s", got, low, high, expr)
 			}
 		})
 	}

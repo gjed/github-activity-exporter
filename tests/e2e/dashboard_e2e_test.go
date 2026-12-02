@@ -73,6 +73,10 @@ func TestDashboardQueries(t *testing.T) {
 				runDashboardQueries(t, promURL, selfTelemetry)
 			})
 
+			t.Run("summary totals match mock events", func(t *testing.T) {
+				checkSummaryTotals(t, promURL, mock)
+			})
+
 			t.Run("one target_info writer", func(t *testing.T) {
 				checkSingleWriter(t, promURL)
 			})
@@ -230,7 +234,7 @@ func TestDashboardGaugesAcrossInstances(t *testing.T) {
 	// pushes (go.memory.*, go.goroutine.count) compare the same samples.
 	at := fmt.Sprintf("%.3f", float64(time.Now().UnixMilli())/1000)
 
-	var checked int
+	var checked, stats int
 	for _, file := range dashboardFiles(t) {
 		d, vars := loadDashboard(t, file)
 		for _, v := range d.Templating.List {
@@ -252,6 +256,9 @@ func TestDashboardGaugesAcrossInstances(t *testing.T) {
 				continue
 			}
 			checked++
+			if pt.stat {
+				stats++
+			}
 			t.Run(fmt.Sprintf("%s/%s/%s", file, pt.panel, pt.refID), func(t *testing.T) {
 				expr, err := expandVars(pt.expr, vars)
 				if err != nil {
@@ -289,6 +296,9 @@ func TestDashboardGaugesAcrossInstances(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Fatal("no gauge panel in the generated dashboards")
+	}
+	if stats == 0 {
+		t.Fatal("no gauge stat panel in the generated dashboards")
 	}
 
 	for _, u := range mock.unhandledRequests() {
