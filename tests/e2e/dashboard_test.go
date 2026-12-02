@@ -580,7 +580,11 @@ func checkSummaryTotals(t *testing.T, promURL string, mock *mockGitHub) {
 			after := recordedEvents(mock)
 
 			perScan := c.count(before) / float64(before.scans)
-			low, high := c.count(before)-2*perScan-1, c.count(after)*1.1+1
+			lagScans := 2.0
+			if c.metric == "github.pr.automerged" {
+				lagScans = 1
+			}
+			low, high := c.count(before)-lagScans*perScan-1, c.count(after)*1.1+1
 			t.Logf("panel %q: total %.2f, mock recorded %v..%v events in %d..%d scans, accept %.2f..%.2f", targets[i].panel, got, c.count(before), c.count(after), before.scans, after.scans, low, high)
 			if got < low || got > high {
 				t.Errorf("total %.2f outside %.2f..%.2f\nexpr: %s", got, low, high, expr)
