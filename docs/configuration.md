@@ -12,6 +12,7 @@ collection:
   concurrency: 4                  # default for every target: repos or batches collected at once, 1 to 100; see collection.md
   pr_author: false                # default for every target: add github.pr.author to the PR counters, open PR gauge and histograms; see metrics.md
   pr_merged_by: false             # default for every target: add github.pr.merged_by to github.pr.merged; see metrics.md
+  pr_checks: false                # default for every target: record github.pr.checks, the checks state and mergeability of open PRs; needs more GitHub permissions, see github-permissions.md and metrics.md
 export:
   interval: 60s                 # OTLP push period, independent of collection_interval; see collection.md
   otlp:
@@ -68,6 +69,7 @@ targets:
       concurrency: 4              # overrides the top-level collection.concurrency for this target
       pr_author: false            # overrides the top-level collection.pr_author for this target
       pr_merged_by: false         # overrides the top-level collection.pr_merged_by for this target
+      pr_checks: false            # overrides the top-level collection.pr_checks for this target
 ```
 
 Quote logins that contain brackets in flow lists: `authors: ["renovate[bot]"]`. Unquoted, YAML reads `[bot]` as a nested list.

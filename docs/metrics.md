@@ -14,6 +14,8 @@ All metric names and attributes are defined in the OTel registry at [`registry/`
 | `github.pr.lines.removed`                   | Histogram     | Lines removed per merged or closed PR                |
 | `github.pr.automerged`                      | Counter       | PRs merged with no human approval                    |
 | `github.pr.review_status`                   | Gauge         | Open PR count by review decision state               |
+| `github.pr.age_bucket`                      | Gauge         | Open PR count by age bucket, state and label         |
+| `github.pr.checks`                          | Gauge         | Open PR count by checks state and mergeability       |
 | `github.issue.count`                        | UpDownCounter | Issue count by repo, state, and label                |
 | `github.issue.age`                          | Gauge         | Age in seconds of the oldest open issue per repo     |
 | `renovate.dashboard.queue`                  | Gauge         | Renovate dashboard PRs by queue state                |
@@ -25,7 +27,7 @@ All metric names and attributes are defined in the OTel registry at [`registry/`
 
 ## PR events
 
-Each cycle the exporter reads every open PR of a repo, with no limit, for `github.pr.count`, `github.pr.age` and `github.pr.review_status`. It then reads PRs by last update, newest first, back to the start of the previous cycle's window, and counts the events of the selected PRs that it has not counted yet:
+Each cycle the exporter reads every open PR of a repo, with no limit, for `github.pr.count`, `github.pr.age`, `github.pr.review_status`, `github.pr.age_bucket` and, with `collection.pr_checks`, `github.pr.checks`. It then reads PRs by last update, newest first, back to the start of the previous cycle's window, and counts the events of the selected PRs that it has not counted yet:
 
 - `github.pr.created`, `github.pr.merged`, `github.pr.closed` (closed without merge; merged PRs count only in `github.pr.merged`), `github.pr.close.duration`, `github.pr.lines.added`, `github.pr.lines.removed` and `github.pr.automerged`.
 - The window runs from the start of the repo's previous successful cycle, capped at 30 days back, to the start of the current cycle. Each event is counted once; a PR updated while the scan pages, and so missed, is counted by the next cycle.
@@ -72,6 +74,41 @@ sum by ("github.pr.merged_by") (increase({"github.pr.merged", "github.pr.author"
 With the setting on, `github.pr.merged` is split by merger. The series without the attribute are added to at zero every cycle, as before, and only grow for deleted merger accounts. A merger's series cannot be created before its first merge, and a series that starts at 1 is invisible to `rate()` and `increase()`. So the cycle that reads a merger's first merge in a repo creates the series at zero and adds the merge in the next cycle: every merge is counted and keeps its merger, a cycle late for the first one. Totals over `github.pr.merged` are exact apart from that delay, and a merge held back when the exporter stops is lost, as every count is on a restart. A query or alert that selects one repo series must aggregate, for example `sum by ("github.org", "github.repo") (increase({"github.pr.merged"}[7d]))`.
 
 The setting adds one `github.pr.merged` series per merger and repo pair, multiplied by the authors of the merged PRs when `collection.pr_author` is on. Pairs are kept until the exporter restarts. The 2,000 attribute set limit per instrument described under [PR size and author](#pr-size-and-author) applies to `github.pr.merged`: past it, new sets go to a single `otel.metric.overflow="true"` series with no target, org, repo, author or merger, and the by-repo merge panels undercount without an error. Watch the active series of your backend after enabling it on a large org.
+
+## Open PR age
+
+`github.pr.age` is the age in seconds of the oldest open PR of a repo. `github.pr.age_bucket` counts the open PRs per age bucket, so a repo with one PR from 2018 and 39 fresh ones differs from a repo whose 40 PRs are all five months old. The buckets are fixed: `<1d`, `1-7d`, `7-30d`, `30-90d` and `90d+`, each including its lower bound (a PR of exactly 7 days is in `7-30d`). The age is the time since `createdAt` when the open scan reads the PR, from data the scan already reads: no extra request, and always on.
+
+It has the `github.pr.state` (`open` or `draft`) and `github.pr.label` dimensions of `github.pr.count`: a point per state and bucket, and one per label of each PR, so a PR with two labels is in two label points, and the points with no label (`"github.pr.label"=""`) count each PR once. A bucket with no PR has no point, so read a missing series as 0. It does not carry `github.pr.author`, with or without `collection.pr_author`.
+
+```promql
+sum by ("github.pr.age_bucket") (last_over_time({"github.pr.age_bucket", "github.pr.label"="renovate"}[10m]))
+```
+
+The gauge counts PRs and `github.pr.age` is seconds: the bucket is a separate metric so that neither can be mistaken for the other.
+
+## PR checks and mergeability
+
+`collection.pr_checks: true` (top level for every target, or per target under `targets[].collection`) records why open PRs are not merged: `github.pr.checks` counts them by the state of the head commit's status check rollup and by whether GitHub can merge them. It is off by default; with it off no metric carries `github.pr.checks_state` or `github.pr.mergeable`, the gauge does not exist and every other series is the same as without the setting.
+
+- `github.pr.checks_state`: `success`, `failure`, `pending`, `error` for the rollup states of the same name, `pending` also for `EXPECTED` (a required check that has not reported), and `none` for a PR whose head commit has no checks.
+- `github.pr.mergeable`: `mergeable`, `conflicting`, or `unknown`, the state GitHub reports. GitHub computes it lazily, so a PR often reads `unknown` the first time and settles within a few cycles.
+- `github.pr.state` (`open` or `draft`) and `github.pr.label`, as on `github.pr.count`. Not `github.pr.author`.
+
+```promql
+sum by ("github.pr.checks_state", "github.pr.mergeable") (last_over_time({"github.pr.checks", "github.pr.label"="renovate", "github.pr.state"="open"}[10m]))
+```
+
+The setting needs more of GitHub than the rest: the rollup needs read access to commit statuses and checks (see [GitHub permissions](github-permissions.md)), and the open scan reads 25 PRs per request instead of 100 (see [Collection](collection.md)), because GitHub answers a heavier page of 100 with HTTP 502.
+
+**Cardinality.** Both gauges are separate metrics, not attributes on `github.pr.count`, because attributes multiply. With N labels and A authors (`collection.pr_author`), `github.pr.count` has up to 2 × (N + 1) series per repo (two states, the state alone and each label), times A with the author. As attributes, the age bucket would multiply that by 5 and checks and mergeability by 15: for N = 20 and A = 10, 420 series per repo become 2,100 and 6,300, and one repo would pass the 2,000 attribute sets per instrument that the OpenTelemetry SDK allows, past which every new set, of every repo and target, goes to one `otel.metric.overflow="true"` series and `github.pr.count` undercounts with no error. The gauges have their own limit and do not carry the author, so their worst case per repo does not depend on A:
+
+| Metric                 | Worst case per repo | N = 20 |
+| ---------------------- | ------------------- | ------ |
+| `github.pr.age_bucket` | 5 × 2 × (N + 1)     | 210    |
+| `github.pr.checks`     | 5 × 3 × 2 × (N + 1) | 630    |
+
+Only combinations that occur are exported, so a repo has at most one series per open PR and label of each state, and none without open PRs. The 2,000 sets are counted across all targets of the process: on a large org, where the worst cases add up, past it the by-bucket and by-checks panels undercount without an error, and `github.pr.count` is not affected. Watch the active series of your backend after enabling `collection.pr_checks`.
 
 ## Metric naming
 

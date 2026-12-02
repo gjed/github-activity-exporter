@@ -151,6 +151,8 @@ The pod runs as UID/GID 65532 with a read-only root filesystem, no privilege esc
 
 `collection.pr_merged_by: true` adds `github.pr.merged_by`, the login of the user who merged the PR, to `github.pr.merged` only (see [PR merger](https://github.com/gjed/github-activity-exporter/blob/main/docs/metrics.md#pr-merger)). It is off by default and unbounded in the same way: one `github.pr.merged` series per merger and repo pair, multiplied by the authors when `collection.pr_author` is also on, kept until the pod restarts. The 2,000 attribute set limit per instrument applies to `github.pr.merged`. The dashboards do not select it and sum over it, so their `github.pr.merged` panels show the same totals, with the first merge of each merger in a repo a cycle late.
 
+`collection.pr_checks: true` records `github.pr.checks`, the open PRs by the state of their head commit's checks and by mergeability (see [PR checks and mergeability](https://github.com/gjed/github-activity-exporter/blob/main/docs/metrics.md#pr-checks-and-mergeability)). It is off by default. A GitHub App or a fine-grained PAT needs read access to Commit statuses and Checks for it, and the exporter exits at startup naming the missing permission otherwise. It adds up to 30 × (N + 1) series per repo for N labels, kept apart from `github.pr.count` so that it cannot push it past the 2,000 attribute set limit. `github.pr.age_bucket`, the open PRs by age, is always on and adds up to 10 × (N + 1).
+
 ## Grafana dashboards
 
 The chart ships the four generated dashboards of its version, each in its own ConfigMap for the Grafana dashboard sidecar:
