@@ -12,6 +12,8 @@ const (
 {%- set id = attr.name | pascal_case_const
              | replace("Reviewstatus", "ReviewStatus")
              | replace("Mergedby", "MergedBy")
+             | replace("Agebucket", "AgeBucket")
+             | replace("Checksstate", "ChecksState")
              | replace("Ratelimit", "RateLimit")
              | replace("Githubexporter", "GitHubExporter")
              | replace("Failedrepos", "FailedRepos")
@@ -32,6 +34,8 @@ const (
 {% if attr.type is mapping and attr.type.members is defined %}
 {%- set attr_id = attr.name | pascal_case_const
                   | replace("Reviewstatus", "ReviewStatus")
+                  | replace("Agebucket", "AgeBucket")
+                  | replace("Checksstate", "ChecksState")
                   | replace("Ratelimit", "RateLimit")
                   | replace("Githubexporter", "GitHubExporter")
                   | replace("Failedrepos", "FailedRepos")
@@ -69,6 +73,8 @@ const (
 {%- if attr.type is mapping and attr.type.members is defined %}
 {%- set attr_id = attr.name | pascal_case_const
                   | replace("Reviewstatus", "ReviewStatus")
+                  | replace("Agebucket", "AgeBucket")
+                  | replace("Checksstate", "ChecksState")
                   | replace("Ratelimit", "RateLimit")
                   | replace("Githubexporter", "GitHubExporter")
                   | replace("Failedrepos", "FailedRepos")

@@ -89,6 +89,89 @@ attributes:
     brief: Aggregate review status of the pull request.
     examples: ["approved", "changes_requested", "pending", "none"]
 
+  - key: github.pr.age_bucket
+    type:
+      allow_custom_values: false
+      members:
+        - id: under_1d
+          value: "<1d"
+          stability: development
+          brief: Created less than 1 day ago.
+        - id: d1_7
+          value: "1-7d"
+          stability: development
+          brief: Created 1 day or more, and less than 7 days, ago.
+        - id: d7_30
+          value: "7-30d"
+          stability: development
+          brief: Created 7 days or more, and less than 30 days, ago.
+        - id: d30_90
+          value: "30-90d"
+          stability: development
+          brief: Created 30 days or more, and less than 90 days, ago.
+        - id: over_90d
+          value: "90d+"
+          stability: development
+          brief: Created 90 days or more ago.
+    stability: development
+    brief: Age bucket of an open pull request, from its creation time.
+    examples: ["<1d", "1-7d", "7-30d", "30-90d", "90d+"]
+
+  - key: github.pr.checks_state
+    type:
+      allow_custom_values: false
+      members:
+        - id: success
+          value: "success"
+          stability: development
+          brief: Every check of the head commit succeeded.
+        - id: failure
+          value: "failure"
+          stability: development
+          brief: A check of the head commit failed.
+        - id: pending
+          value: "pending"
+          stability: development
+          brief: A check of the head commit is running or expected and has not reported.
+        - id: error
+          value: "error"
+          stability: development
+          brief: A check of the head commit errored.
+        - id: none
+          value: "none"
+          stability: development
+          brief: The head commit has no checks.
+    stability: development
+    brief: State of the status check rollup of the head commit of the pull request.
+    note: >
+      Recorded only when the target sets collection.pr_checks, on
+      github.pr.checks.
+    examples: ["success", "failure", "pending", "error", "none"]
+
+  - key: github.pr.mergeable
+    type:
+      allow_custom_values: false
+      members:
+        - id: mergeable
+          value: "mergeable"
+          stability: development
+          brief: The pull request can be merged.
+        - id: conflicting
+          value: "conflicting"
+          stability: development
+          brief: The pull request has a merge conflict with its base branch.
+        - id: unknown
+          value: "unknown"
+          stability: development
+          brief: GitHub has not computed mergeability yet.
+    stability: development
+    brief: Whether the pull request can be merged into its base branch.
+    note: >
+      Recorded only when the target sets collection.pr_checks, on
+      github.pr.checks. GitHub computes it lazily, so it is often unknown the
+      first time a pull request is read.
+    examples: ["mergeable", "conflicting", "unknown"]
+
   - key: github.issue.state
     type:
       allow_custom_values: false

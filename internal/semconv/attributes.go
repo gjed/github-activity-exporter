@@ -32,14 +32,26 @@ const (
 	// GitHub organization or user account name.
 	// Stability: development
 	AttrGitHubOrg = "github.org"
+// AttrGitHubPrAgeBucket is the key for the github.pr.age_bucket attribute.
+	// Age bucket of an open pull request, from its creation time.
+	// Stability: development
+	AttrGitHubPrAgeBucket = "github.pr.age_bucket"
 // AttrGitHubPrAuthor is the key for the github.pr.author attribute.
 	// Login of the pull request author, as the GitHub GraphQL API returns it.
 	// Stability: development
 	AttrGitHubPrAuthor = "github.pr.author"
+// AttrGitHubPrChecksState is the key for the github.pr.checks_state attribute.
+	// State of the status check rollup of the head commit of the pull request.
+	// Stability: development
+	AttrGitHubPrChecksState = "github.pr.checks_state"
 // AttrGitHubPrLabel is the key for the github.pr.label attribute.
 	// A label applied to the pull request.
 	// Stability: development
 	AttrGitHubPrLabel = "github.pr.label"
+// AttrGitHubPrMergeable is the key for the github.pr.mergeable attribute.
+	// Whether the pull request can be merged into its base branch.
+	// Stability: development
+	AttrGitHubPrMergeable = "github.pr.mergeable"
 // AttrGitHubPrMergedBy is the key for the github.pr.merged_by attribute.
 	// Login of the user who merged the pull request, as the GitHub GraphQL API returns it.
 	// Stability: development
@@ -130,7 +142,32 @@ AttrGitHubIssueStateClosed = "closed"
 
 
 
+// Values for github.pr.age_bucket
+AttrGitHubPrAgeBucketUnder1d = "<1d"
+AttrGitHubPrAgeBucketD17 = "1-7d"
+AttrGitHubPrAgeBucketD730 = "7-30d"
+AttrGitHubPrAgeBucketD3090 = "30-90d"
+AttrGitHubPrAgeBucketOver90d = "90d+"
 
+
+
+
+
+// Values for github.pr.checks_state
+AttrGitHubPrChecksStateSuccess = "success"
+AttrGitHubPrChecksStateFailure = "failure"
+AttrGitHubPrChecksStatePending = "pending"
+AttrGitHubPrChecksStateError = "error"
+AttrGitHubPrChecksStateNone = "none"
+
+
+
+
+
+// Values for github.pr.mergeable
+AttrGitHubPrMergeableMergeable = "mergeable"
+AttrGitHubPrMergeableConflicting = "conflicting"
+AttrGitHubPrMergeableUnknown = "unknown"
 
 
 
@@ -229,6 +266,37 @@ func AttrGitHubIssueStateValues() []string {
 	return []string{
 		"open",
 		"closed",
+	}
+}
+
+// AttrGitHubPrAgeBucketValues returns every github.pr.age_bucket value.
+func AttrGitHubPrAgeBucketValues() []string {
+	return []string{
+		"<1d",
+		"1-7d",
+		"7-30d",
+		"30-90d",
+		"90d+",
+	}
+}
+
+// AttrGitHubPrChecksStateValues returns every github.pr.checks_state value.
+func AttrGitHubPrChecksStateValues() []string {
+	return []string{
+		"success",
+		"failure",
+		"pending",
+		"error",
+		"none",
+	}
+}
+
+// AttrGitHubPrMergeableValues returns every github.pr.mergeable value.
+func AttrGitHubPrMergeableValues() []string {
+	return []string{
+		"mergeable",
+		"conflicting",
+		"unknown",
 	}
 }
 

@@ -19,10 +19,18 @@ const (
 	// Age of an open pull request in seconds (time since creation).
 	// Instrument: gauge, Unit: s, Stability: development
 	MetricGitHubPrAge = "github.pr.age"
+// MetricGitHubPrAgeBucket is the metric name for github.pr.age_bucket.
+	// Number of open pull requests grouped by age bucket.
+	// Instrument: gauge, Unit: {pr}, Stability: development
+	MetricGitHubPrAgeBucket = "github.pr.age_bucket"
 // MetricGitHubPrAutomerged is the metric name for github.pr.automerged.
 	// Total number of pull requests merged via automerge.
 	// Instrument: counter, Unit: {pr}, Stability: development
 	MetricGitHubPrAutomerged = "github.pr.automerged"
+// MetricGitHubPrChecks is the metric name for github.pr.checks.
+	// Number of open pull requests grouped by checks state and mergeability.
+	// Instrument: gauge, Unit: {pr}, Stability: development
+	MetricGitHubPrChecks = "github.pr.checks"
 // MetricGitHubPrCloseDuration is the metric name for github.pr.close.duration.
 	// Time from PR creation to close (merged or declined) in seconds.
 	// Instrument: histogram, Unit: s, Stability: development
@@ -107,7 +115,9 @@ var Metrics = []MetricDef{
 	{Name: MetricGitHubIssueAge, Instrument: "gauge", Unit: "s"},
 	{Name: MetricGitHubIssueCount, Instrument: "updowncounter", Unit: "{issue}"},
 	{Name: MetricGitHubPrAge, Instrument: "gauge", Unit: "s"},
+	{Name: MetricGitHubPrAgeBucket, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricGitHubPrAutomerged, Instrument: "counter", Unit: "{pr}"},
+	{Name: MetricGitHubPrChecks, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricGitHubPrCloseDuration, Instrument: "histogram", Unit: "s"},
 	{Name: MetricGitHubPrClosed, Instrument: "counter", Unit: "{pr}"},
 	{Name: MetricGitHubPrCount, Instrument: "updowncounter", Unit: "{pr}"},

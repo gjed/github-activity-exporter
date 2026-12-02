@@ -240,6 +240,68 @@ metrics:
       - ref: github.pr.review_status
         requirement_level: required
 
+  - name: github.pr.age_bucket
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.pr.age_bucket
+        type: gauge
+    unit: "{pr}"
+    stability: development
+    requirement_level: recommended
+    brief: Number of open pull requests grouped by age bucket.
+    note: >
+      The age is the time since creation when the open scan reads the pull
+      request. A bucket with no pull request has no data point. Counts open and
+      draft pull requests, like github.pr.count, with the same state and label
+      dimensions; unlike github.pr.age, which is the age in seconds of the
+      oldest one.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: github.org
+        requirement_level: required
+      - ref: github.repo
+        requirement_level: required
+      - ref: github.pr.state
+        requirement_level: required
+      - ref: github.pr.label
+        requirement_level:
+          conditionally_required: If the data point counts pull requests carrying a specific label.
+      - ref: github.pr.age_bucket
+        requirement_level: required
+
+  - name: github.pr.checks
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.pr.checks
+        type: gauge
+    unit: "{pr}"
+    stability: development
+    requirement_level: opt_in
+    brief: Number of open pull requests grouped by checks state and mergeability.
+    note: >
+      Recorded only when the target sets collection.pr_checks. Counts open and
+      draft pull requests, with the state and label dimensions of
+      github.pr.count. A combination with no pull request has no data point.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: github.org
+        requirement_level: required
+      - ref: github.repo
+        requirement_level: required
+      - ref: github.pr.state
+        requirement_level: required
+      - ref: github.pr.label
+        requirement_level:
+          conditionally_required: If the data point counts pull requests carrying a specific label.
+      - ref: github.pr.checks_state
+        requirement_level: required
+      - ref: github.pr.mergeable
+        requirement_level: required
+
   # ── GitHub Issue Metrics ───────────────────────────────────────────────────
 
   - name: github.issue.count
