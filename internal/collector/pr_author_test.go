@@ -43,10 +43,14 @@ const (
 // registered, and returns the exported metrics.
 func collectPRs(t *testing.T, nodes []collector.ExportedPRNode, prAuthor bool, since map[string]time.Time, now time.Time) metricdata.ResourceMetrics {
 	t.Helper()
+	return collectPRsWith(t, nodes, collector.PRCollectorConfig{LookbackDays: 30, PRAuthor: prAuthor}, since, now)
+}
+
+func collectPRsWith(t *testing.T, nodes []collector.ExportedPRNode, cfg collector.PRCollectorConfig, since map[string]time.Time, now time.Time) metricdata.ResourceMetrics {
+	t.Helper()
 	mp, reader := newTestMeterProvider()
 	meter := mp.Meter("test")
-	coll, err := collector.NewPRCollector(collector.NewFixturePRClient(nodes), config.PRFilters{},
-		collector.PRCollectorConfig{LookbackDays: 30, PRAuthor: prAuthor}, meter, nil)
+	coll, err := collector.NewPRCollector(collector.NewFixturePRClient(nodes), config.PRFilters{}, cfg, meter, nil)
 	if err != nil {
 		t.Fatalf("NewPRCollector: %v", err)
 	}

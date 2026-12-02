@@ -26,8 +26,10 @@ type ExportedPRNode struct {
 	Additions   int
 	Deletions   int
 	// Author is the GraphQL login: a GitHub App bot has no "[bot]" suffix.
-	Author         string
-	AuthorIsBot    bool
+	Author      string
+	AuthorIsBot bool
+	// MergedBy is the GraphQL login of the merger; empty means nil.
+	MergedBy       string
 	Labels         []string
 	Reviews        []string // review states ("APPROVED", "COMMENTED", etc.)
 	ReviewDecision *string
@@ -205,6 +207,9 @@ func toPRNode(n ExportedPRNode) prNode {
 			Typename string `graphql:"__typename"`
 			Login    string
 		}{Typename: typename, Login: n.Author}
+	}
+	if n.MergedBy != "" {
+		node.MergedBy = &struct{ Login string }{Login: n.MergedBy}
 	}
 	for _, l := range n.Labels {
 		node.Labels.Nodes = append(node.Labels.Nodes, struct{ Name string }{Name: l})

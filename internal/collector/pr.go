@@ -46,7 +46,10 @@ type prNode struct {
 		Typename string `graphql:"__typename"`
 		Login    string
 	}
-	Labels struct {
+	// MergedBy is nil for a PR that is not merged and when the merger
+	// account was deleted.
+	MergedBy *struct{ Login string }
+	Labels   struct {
 		Nodes []struct{ Name string }
 	} `graphql:"labels(first: 20)"`
 	Reviews struct {
@@ -83,6 +86,8 @@ type PRCollectorConfig struct {
 	// closed and automerged counters and the close duration and size
 	// histograms.
 	PRAuthor bool
+	// PRMergedBy adds github.pr.merged_by to github.pr.merged.
+	PRMergedBy bool
 }
 
 // PRCollector fetches PRs via GraphQL and records OTel metrics.
@@ -298,6 +303,9 @@ type prEvents struct {
 	// byAuthor counts the events per github.pr.author; the key is empty
 	// without PRAuthor and for a deleted account.
 	byAuthor map[string]eventCounts
+	// mergers counts the merged PRs that have a github.pr.merged_by value
+	// per (author, merger); empty without PRMergedBy.
+	mergers map[mergerKey]int64
 	// ended holds the PRs merged or closed in the window.
 	ended []endedPR
 	// counted maps each event counted in this scan to its time.
@@ -305,7 +313,13 @@ type prEvents struct {
 }
 
 // eventCounts is the number of PR events of one author in one event window.
+// merged counts the merged PRs without a github.pr.merged_by value, which
+// is all of them without PRMergedBy.
 type eventCounts struct{ created, merged, closed, automerged int64 }
+
+// mergerKey is a github.pr.author and github.pr.merged_by pair; either is
+// empty when the attribute is off or the account was deleted.
+type mergerKey struct{ author, mergedBy string }
 
 // endedPR is one merged or closed PR, recorded on the histograms.
 type endedPR struct {
@@ -550,7 +564,11 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 // A PR updated while the scan pages jumps to the front, behind the cursor,
 // and is missed; the next scan starts at this one's since and counts it.
 func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since, until time.Time, counted map[eventKey]time.Time) (prEvents, error) {
-	ev := prEvents{byAuthor: make(map[string]eventCounts), counted: make(map[eventKey]time.Time)}
+	ev := prEvents{
+		byAuthor: make(map[string]eventCounts),
+		mergers:  make(map[mergerKey]int64),
+		counted:  make(map[eventKey]time.Time),
+	}
 	// count reports whether the event at t is in the window and not yet
 	// counted, and marks it counted.
 	count := func(number int, kind eventKind, t *time.Time) bool {
@@ -578,12 +596,18 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 
 		author := c.author(pr)
 		n := ev.byAuthor[author]
+		seen := false
 		if count(pr.Number, eventCreated, &pr.CreatedAt) {
 			n.created++
 		}
 		switch {
 		case state == semconv.AttrGitHubPrStateMerged && count(pr.Number, eventMerged, pr.MergedAt):
-			n.merged++
+			if merger := c.mergedBy(pr); merger != "" {
+				ev.mergers[mergerKey{author, merger}]++
+				seen = true
+			} else {
+				n.merged++
+			}
 			ev.ended = append(ev.ended, ended(pr, *pr.MergedAt, author))
 			if !hasApprovedReview(pr.Reviews.Nodes) {
 				n.automerged++
@@ -592,7 +616,7 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 			n.closed++
 			ev.ended = append(ev.ended, ended(pr, *pr.ClosedAt, author))
 		}
-		if n != (eventCounts{}) {
+		if seen || n != (eventCounts{}) {
 			ev.byAuthor[author] = n
 		}
 		return cont
@@ -622,6 +646,15 @@ func (c *PRCollector) author(pr *prNode) string {
 	return pr.Author.Login
 }
 
+// mergedBy returns the github.pr.merged_by value of a PR: its GraphQL login
+// when PRMergedBy is set, else empty, as for a deleted account.
+func (c *PRCollector) mergedBy(pr *prNode) string {
+	if !c.cfg.PRMergedBy || pr.MergedBy == nil {
+		return ""
+	}
+	return pr.MergedBy.Login
+}
+
 // authorAttrs returns base plus github.pr.author, which is left out when
 // author is empty.
 func authorAttrs(base []attribute.KeyValue, author string) metric.MeasurementOption {
@@ -630,6 +663,16 @@ func authorAttrs(base []attribute.KeyValue, author string) metric.MeasurementOpt
 	}
 	return metric.WithAttributes(append(base[:len(base):len(base)],
 		attribute.String(semconv.AttrGitHubPrAuthor, author))...)
+}
+
+// mergedAttrs returns base plus github.pr.author and github.pr.merged_by,
+// each left out when empty.
+func mergedAttrs(base []attribute.KeyValue, k mergerKey) metric.MeasurementOption {
+	if k.mergedBy == "" {
+		return authorAttrs(base, k.author)
+	}
+	return authorAttrs(append(base[:len(base):len(base)],
+		attribute.String(semconv.AttrGitHubPrMergedBy, k.mergedBy)), k.author)
 }
 
 // paginate runs the PR query with the given states and order, calling visit
@@ -693,7 +736,9 @@ func (c *PRCollector) match(pr *prNode) (state string, labels []string, ok bool)
 // from a repo's first cycle. With PRAuthor that holds for the series without
 // the author and for each author with an open PR in the repo or an event in
 // the window; an author's first event before then creates its series at its
-// own value, which rate() cannot see.
+// own value, which rate() cannot see. The same holds for github.pr.merged_by
+// on github.pr.merged: the series without it exist as above, and one with it
+// starts at the value of its merger's first merge in the repo.
 func (c *PRCollector) recordEvents(ctx context.Context, target string, repo discovery.Repo, ev prEvents, open prStats) {
 	base := []attribute.KeyValue{
 		attribute.String(semconv.AttrExporterTarget, target),
@@ -715,6 +760,9 @@ func (c *PRCollector) recordEvents(ctx context.Context, target string, repo disc
 		if n.automerged > 0 {
 			c.automerged.Add(ctx, n.automerged, attrs)
 		}
+	}
+	for k, n := range ev.mergers {
+		c.merged.Add(ctx, n, mergedAttrs(base, k))
 	}
 	for _, e := range ev.ended {
 		hattrs := authorAttrs(base, e.author)

@@ -32,16 +32,22 @@ var prAuthorHistograms = []string{sc.MetricGitHubPrCloseDuration, sc.MetricGitHu
 // without author, merged or closed in it.
 func runPRSizeCycles(t *testing.T, meter metric.Meter, prAuthor bool) {
 	t.Helper()
+	runPRCycles(t, meter, collector.PRCollectorConfig{PRAuthor: prAuthor})
+}
+
+// runPRCycles is runPRSizeCycles with the collector settings of cfg.
+func runPRCycles(t *testing.T, meter metric.Meter, cfg collector.PRCollectorConfig) {
+	t.Helper()
+	cfg.LookbackDays = 30
 	now := time.Now()
 	in := now.Add(-time.Minute)
 	created := now.Add(-48 * time.Hour)
 	gql := collector.NewFixturePRClient([]collector.ExportedPRNode{
-		{Number: 1, State: "MERGED", CreatedAt: created, MergedAt: &in, Additions: 120, Deletions: 30, Author: "alice"},
-		{Number: 2, State: "MERGED", CreatedAt: created, MergedAt: &in, Additions: 4, Deletions: 4, Author: "renovate", AuthorIsBot: true},
+		{Number: 1, State: "MERGED", CreatedAt: created, MergedAt: &in, Additions: 120, Deletions: 30, Author: "alice", MergedBy: "bob"},
+		{Number: 2, State: "MERGED", CreatedAt: created, MergedAt: &in, Additions: 4, Deletions: 4, Author: "renovate", AuthorIsBot: true, MergedBy: "github-actions"},
 		{Number: 3, State: "CLOSED", CreatedAt: created, ClosedAt: &in, Additions: 9000, Deletions: 12},
 	})
-	pr, err := collector.NewPRCollector(gql, config.PRFilters{},
-		collector.PRCollectorConfig{LookbackDays: 30, PRAuthor: prAuthor}, meter, nil)
+	pr, err := collector.NewPRCollector(gql, config.PRFilters{}, cfg, meter, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +113,12 @@ func TestLiveCheck_PRAuthor(t *testing.T) {
 // bridge and returns the parsed /metrics scrape.
 func scrapePRSize(t *testing.T, on bool) map[string]*dto.MetricFamily {
 	t.Helper()
+	return scrapePRCycles(t, collector.PRCollectorConfig{PRAuthor: on})
+}
+
+// scrapePRCycles is scrapePRSize with the collector settings of cfg.
+func scrapePRCycles(t *testing.T, cfg collector.PRCollectorConfig) map[string]*dto.MetricFamily {
+	t.Helper()
 	addr := fmt.Sprintf("127.0.0.1:%d", freePort(t))
 	p, err := exporter.New(context.Background(), exporter.Config{
 		OTLPEndpoint:      "http://127.0.0.1:1", // unreachable: the 1h interval never fires
@@ -122,7 +134,7 @@ func scrapePRSize(t *testing.T, on bool) map[string]*dto.MetricFamily {
 		defer cancel()
 		_ = p.Shutdown(ctx)
 	})
-	runPRSizeCycles(t, p.Meter(), on)
+	runPRCycles(t, p.Meter(), cfg)
 	body := scrape(t, "http://"+addr+"/metrics", scrapeAccept["text"])
 	parser := expfmt.NewTextParser(model.UTF8Validation)
 	families, err := parser.TextToMetricFamilies(strings.NewReader(body))

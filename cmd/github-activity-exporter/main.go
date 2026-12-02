@@ -331,7 +331,7 @@ func buildTargetRunner(
 
 	// One limiter per target, shared by its collectors.
 	limiter := collector.NewLimiter(t.Concurrency())
-	prCfg := collector.PRCollectorConfig{LookbackDays: 30, Limiter: limiter, Tracer: tracing.tracer, PRAuthor: t.PRAuthor()}
+	prCfg := collector.PRCollectorConfig{LookbackDays: 30, Limiter: limiter, Tracer: tracing.tracer, PRAuthor: t.PRAuthor(), PRMergedBy: t.PRMergedBy()}
 	prColl, err := collector.NewPRCollector(ghc.GraphQL(), t.Filters.PRs, prCfg, otelMeter, logger)
 	if err != nil {
 		return nil, fmt.Errorf("build PR collector: %w", err)
