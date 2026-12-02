@@ -19,7 +19,7 @@
     range, over every selected target. Gauges are the last value (one process's
     per metric identity, as in the panels below); counters the increase over
     $__range, extrapolated at the range edges. Each line is 24 wide. -#}
-{%- set total_note = "Total over the selected time range: increase() extrapolated to the range edges, shown without decimals. A series' first increment is not counted: the first automerged PR of a repo after the exporter starts, and with collection.pr_author an author's first events in a repo when the author has no open PR there." -%}
+{%- set total_note = "Total over the selected time range: increase() extrapolated to the range edges, shown without decimals. A series' first increment is not counted: with collection.pr_author, an author's first events in a repo when the author has no open PR there." -%}
 {%- set last_note = "Value at the end of the selected time range, summed over the selected targets." -%}
 {%- set max_note = "Value at the end of the selected time range, the largest over the selected targets." -%}
 {%- set unlabelled = [["github.pr.label", "=", ""]] + author -%}
