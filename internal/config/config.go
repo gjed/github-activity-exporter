@@ -117,6 +117,8 @@ type Collection struct {
 	Concurrency int `mapstructure:"concurrency"`
 	// PRAuthor is the default of TargetCollection.PRAuthor. Defaults to false.
 	PRAuthor bool `mapstructure:"pr_author"`
+	// PRMergedBy is the default of TargetCollection.PRMergedBy. Defaults to false.
+	PRMergedBy bool `mapstructure:"pr_merged_by"`
 }
 
 // TargetCollection holds the collection settings of one target.
@@ -130,6 +132,10 @@ type TargetCollection struct {
 	// close duration histograms. nil in the file; Load sets it to the
 	// top-level collection.pr_author.
 	PRAuthor *bool `mapstructure:"pr_author"`
+	// PRMergedBy adds the github.pr.merged_by attribute to the PR merged
+	// counter. nil in the file; Load sets it to the top-level
+	// collection.pr_merged_by.
+	PRMergedBy *bool `mapstructure:"pr_merged_by"`
 }
 
 // DefaultConcurrency is the collection concurrency when neither the top
@@ -186,6 +192,11 @@ func (t Target) Concurrency() int {
 // PRAuthor returns Collection.PRAuthor, or false when unset. Load always sets it.
 func (t Target) PRAuthor() bool {
 	return t.Collection.PRAuthor != nil && *t.Collection.PRAuthor
+}
+
+// PRMergedBy returns Collection.PRMergedBy, or false when unset. Load always sets it.
+func (t Target) PRMergedBy() bool {
+	return t.Collection.PRMergedBy != nil && *t.Collection.PRMergedBy
 }
 
 // BatchSize returns GraphQLBatchSize, or DefaultGraphQLBatchSize when unset.
@@ -288,6 +299,7 @@ func Load(path string) (*Config, error) {
 	v.SetDefault("collection_interval", "5m")
 	v.SetDefault("collection.concurrency", DefaultConcurrency)
 	v.SetDefault("collection.pr_author", false)
+	v.SetDefault("collection.pr_merged_by", false)
 	v.SetDefault("export.interval", "60s")
 	v.SetDefault("export.otlp.protocol", "http")
 	v.SetDefault("export.prometheus.listen_address", ":9090")
@@ -346,6 +358,10 @@ func Load(path string) (*Config, error) {
 		if cfg.Targets[i].Collection.PRAuthor == nil {
 			b := cfg.Collection.PRAuthor
 			cfg.Targets[i].Collection.PRAuthor = &b
+		}
+		if cfg.Targets[i].Collection.PRMergedBy == nil {
+			b := cfg.Collection.PRMergedBy
+			cfg.Targets[i].Collection.PRMergedBy = &b
 		}
 	}
 
