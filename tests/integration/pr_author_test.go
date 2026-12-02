@@ -119,6 +119,13 @@ func scrapePRSize(t *testing.T, on bool) map[string]*dto.MetricFamily {
 // scrapePRCycles is scrapePRSize with the collector settings of cfg.
 func scrapePRCycles(t *testing.T, cfg collector.PRCollectorConfig) map[string]*dto.MetricFamily {
 	t.Helper()
+	return scrapeWith(t, func(t *testing.T, m metric.Meter) { runPRCycles(t, m, cfg) })
+}
+
+// scrapeWith runs run on an exporter with the Prometheus bridge and returns
+// the parsed /metrics scrape.
+func scrapeWith(t *testing.T, run func(*testing.T, metric.Meter)) map[string]*dto.MetricFamily {
+	t.Helper()
 	addr := fmt.Sprintf("127.0.0.1:%d", freePort(t))
 	p, err := exporter.New(context.Background(), exporter.Config{
 		OTLPEndpoint:      "http://127.0.0.1:1", // unreachable: the 1h interval never fires
@@ -134,7 +141,7 @@ func scrapePRCycles(t *testing.T, cfg collector.PRCollectorConfig) map[string]*d
 		defer cancel()
 		_ = p.Shutdown(ctx)
 	})
-	runPRCycles(t, p.Meter(), cfg)
+	run(t, p.Meter())
 	body := scrape(t, "http://"+addr+"/metrics", scrapeAccept["text"])
 	parser := expfmt.NewTextParser(model.UTF8Validation)
 	families, err := parser.TextToMetricFamilies(strings.NewReader(body))
