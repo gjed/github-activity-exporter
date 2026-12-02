@@ -58,8 +58,36 @@ func TestCheckPermissions_App(t *testing.T) {
 		name        string
 		permissions map[string]string
 		dashboard   bool
+		prChecks    bool
 		want        []string // substrings of the error; nil means no error
 	}{
+		{
+			name:        "checks off needs no checks permissions",
+			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read"},
+		},
+		{
+			name:        "checks on with statuses and checks",
+			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read", "statuses": "read", "checks": "write"},
+			prChecks:    true,
+		},
+		{
+			name:        "checks on missing both",
+			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read"},
+			prChecks:    true,
+			want:        []string{"statuses: read (collection.pr_checks)", "checks: read (collection.pr_checks)"},
+		},
+		{
+			name:        "checks on missing one",
+			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read", "statuses": "read"},
+			prChecks:    true,
+			want:        []string{"checks: read (collection.pr_checks)"},
+		},
+		{
+			name:        "checks on missing pull requests too",
+			permissions: map[string]string{"metadata": "read", "issues": "read"},
+			prChecks:    true,
+			want:        []string{"pull_requests: read (PR collector)", "statuses: read", "checks: read"},
+		},
 		{
 			name:        "minimum",
 			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read"},
@@ -83,7 +111,7 @@ func TestCheckPermissions_App(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := checkApp(t, tt.permissions, internalgithub.PermissionCheck{Owners: []string{"acme"}, Dashboard: tt.dashboard})
+			err := checkApp(t, tt.permissions, internalgithub.PermissionCheck{Owners: []string{"acme"}, Dashboard: tt.dashboard, PRChecks: tt.prChecks})
 			assertMissing(t, err, tt.want)
 		})
 	}
@@ -171,14 +199,14 @@ func probeData(owner string, forbidden ...string) string {
 	repo := `{"repositories":{"nodes":[{"nameWithOwner":"` + owner + `/secret"}]}}`
 	granted := `{"repositories":{"nodes":[{"x":{"totalCount":1}}]}}`
 	denied := `{"repositories":{"nodes":[null]}}`
-	data := map[string]string{"repo": repo, "pulls": granted, "issues": granted}
+	data := map[string]string{"repo": repo, "pulls": granted, "issues": granted, "checks": granted}
 	var errs []string
 	for _, alias := range forbidden {
 		data[alias] = denied
 		errs = append(errs, `{"type":"FORBIDDEN","path":["`+alias+`","repositories","nodes",0,"x"],"message":"Resource not accessible by personal access token"}`)
 	}
 	var fields []string
-	for _, k := range []string{"repo", "pulls", "issues"} {
+	for _, k := range []string{"repo", "pulls", "issues", "checks"} {
 		fields = append(fields, `"`+k+`":`+data[k])
 	}
 	out := `{"data":{` + strings.Join(fields, ",") + `}`
@@ -287,5 +315,37 @@ func TestCheckPermissions_WaitsOnSecondaryRateLimit(t *testing.T) {
 	}
 	if w := s.all(); len(w) != 1 || !about(w[0], 30*time.Second) {
 		t.Errorf("waits = %v, want one of about 30s", w)
+	}
+}
+
+// With collection.pr_checks on, the probe reads the status check rollup under
+// its own alias, and a forbidden answer names both checks permissions; with it
+// off, the probe does not read it.
+func TestCheckPermissions_FineGrainedChecks(t *testing.T) {
+	var query string
+	srv, _ := patServer(t, nil, func(owner string) string { return probeData(owner, "checks") })
+	c := newPoolClient(t, srv.URL)
+	err := c.CheckPermissions(context.Background(), internalgithub.PermissionCheck{Owners: []string{"acme"}, PRChecks: true})
+	assertMissing(t, err, []string{"statuses: read", "checks: read", "probed on acme/secret"})
+	if strings.Contains(err.Error(), "pull_requests") {
+		t.Errorf("error %q names pull_requests, which the probe read", err)
+	}
+
+	for _, prChecks := range []bool{false, true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/graphql" {
+				b, _ := io.ReadAll(r.Body)
+				query = string(b)
+			}
+			_, _ = w.Write([]byte(`{"data":{}}`))
+		}))
+		c := newPoolClient(t, srv.URL)
+		if err := c.CheckPermissions(context.Background(), internalgithub.PermissionCheck{Owners: []string{"acme"}, PRChecks: prChecks}); err != nil {
+			t.Fatalf("prChecks=%v: %v", prChecks, err)
+		}
+		srv.Close()
+		if got := strings.Contains(query, "statusCheckRollup"); got != prChecks {
+			t.Errorf("prChecks=%v: query reads the rollup = %v: %s", prChecks, got, query)
+		}
 	}
 }

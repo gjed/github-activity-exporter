@@ -21,10 +21,15 @@ type PermissionCheck struct {
 	Owners []string
 	// Dashboard is true when the Dependency Dashboard collector is enabled.
 	Dashboard bool
+	// PRChecks is true when the PR collector reads each PR's status check
+	// rollup and mergeability (collection.pr_checks).
+	PRChecks bool
 }
 
 // requirement is one permission a collector needs, with the GraphQL field a
-// fine-grained PAT is probed with. alias names the field in the probe query.
+// fine-grained PAT is probed with. alias names the field in the probe query;
+// requirements that share an alias share the field, and a forbidden probe
+// reports all of them.
 type requirement struct {
 	permission string // GitHub App / fine-grained PAT permission, read access
 	collector  string
@@ -43,6 +48,14 @@ func (p PermissionCheck) requirements() []requirement {
 	}
 	if p.Dashboard {
 		reqs = append(reqs, requirement{"issues", "Dependency Dashboard collector", "dashboard", "issues(first: 1, states: OPEN) { totalCount }"})
+	}
+	if p.PRChecks {
+		// The rollup of the default branch's head commit needs no PR to exist.
+		const field = "defaultBranchRef { target { ... on Commit { statusCheckRollup { state } } } }"
+		reqs = append(reqs,
+			requirement{"statuses", "collection.pr_checks", "checks", field},
+			requirement{"checks", "collection.pr_checks", "checks", field},
+		)
 	}
 	return reqs
 }
@@ -146,13 +159,15 @@ func privateRepo(alias, fields string) string {
 // the same node, so one shared node would name only one missing permission.
 func (c *Client) probeFineGrained(ctx context.Context, target string, owners []string, reqs []requirement) error {
 	selections := []string{privateRepo(probeRepoAlias, "nameWithOwner")}
-	byAlias := map[string]requirement{}
+	byAlias := map[string][]requirement{}
 	for _, r := range reqs {
 		if r.alias == "" {
 			continue
 		}
-		selections = append(selections, privateRepo(r.alias, r.field))
-		byAlias[r.alias] = r
+		if _, ok := byAlias[r.alias]; !ok {
+			selections = append(selections, privateRepo(r.alias, r.field))
+		}
+		byAlias[r.alias] = append(byAlias[r.alias], r)
 	}
 	query := `query($owner: String!) { ` + strings.Join(selections, " ") + ` }`
 
@@ -175,11 +190,11 @@ func (c *Client) probeFineGrained(ctx context.Context, target string, owners []s
 			continue
 		}
 		for _, e := range resp.Errors {
-			r, ok := byAlias[firstPathKey(e.Path)]
+			rs, ok := byAlias[firstPathKey(e.Path)]
 			if e.Type != "FORBIDDEN" || !ok {
 				return fmt.Errorf("permission check: probing owner %q: %s (%s)", owner, e.Message, e.Type)
 			}
-			missing = append(missing, r)
+			missing = append(missing, rs...)
 		}
 	}
 	if err := missingError("fine-grained token, probed on "+strings.Join(probed, ", "), missing); err != nil {

@@ -2,7 +2,7 @@
 
 ### Requirement: Checks permissions
 
-When `collection.pr_checks` is on for a target, the permission check SHALL also require read access to commit statuses and checks, for a GitHub App installation (`statuses` and `checks`) and for a fine-grained PAT (probed on the status check rollup of a private repo's pull request, under its own alias). A classic PAT needs no more than the `repo` scope. When the setting is off, the check SHALL be the one without it.
+When `collection.pr_checks` is on for a target, the permission check SHALL also require read access to commit statuses and checks, for a GitHub App installation (`statuses` and `checks`) and for a fine-grained PAT (probed on the status check rollup of a private repo's default branch head commit, under its own alias). A classic PAT needs no more than the `repo` scope. When the setting is off, the check SHALL be the one without it.
 
 #### Scenario: GitHub App without checks permissions
 
