@@ -4,17 +4,17 @@
 
 The system SHALL read the boolean `collection.pr_merged_by` at the top level as the default for every target, and `collection.pr_merged_by` on a target as its override. The default SHALL be `false`. A non-boolean value SHALL fail startup.
 
-#### Scenario: Default off
+#### Scenario: Merged-by default off
 
 - **WHEN** neither the top level nor the target sets `collection.pr_merged_by`
 - **THEN** the target records no `github.pr.merged_by` attribute
 
-#### Scenario: Target override
+#### Scenario: Merged-by target override
 
 - **WHEN** the top level sets `collection.pr_merged_by: true` and a target sets `collection.pr_merged_by: false`
 - **THEN** that target records no `github.pr.merged_by` attribute and the other targets do
 
-#### Scenario: Invalid value
+#### Scenario: Merged-by invalid value
 
 - **WHEN** `collection.pr_merged_by` is set to `maybe`
 - **THEN** startup fails with an error naming `pr_merged_by`
@@ -38,12 +38,12 @@ When `collection.pr_merged_by` is on for a target, `github.pr.merged` SHALL carr
 - **WHEN** the setting is on and a merged PR's merger account was deleted
 - **THEN** `github.pr.merged` records it without `github.pr.merged_by`
 
-#### Scenario: Setting off
+#### Scenario: Merged-by setting off
 
 - **WHEN** the setting is off
 - **THEN** no metric carries `github.pr.merged_by` and `github.pr.merged` keeps its attributes and values
 
-#### Scenario: No extra request
+#### Scenario: No extra request for the merger
 
 - **WHEN** a cycle records the merger
 - **THEN** the number of GraphQL requests per repo is the same as without the setting
