@@ -319,16 +319,20 @@ func TestCheckPermissions_WaitsOnSecondaryRateLimit(t *testing.T) {
 }
 
 // With collection.pr_checks on, the probe reads the status check rollup under
-// its own alias, and a forbidden answer names both checks permissions; with it
+// its own alias, and a forbidden answer names Commit statuses, the only one of
+// the two a fine-grained token can be granted, with the Checks hint; with it
 // off, the probe does not read it.
 func TestCheckPermissions_FineGrainedChecks(t *testing.T) {
 	var query string
 	srv, _ := patServer(t, nil, func(owner string) string { return probeData(owner, "checks") })
 	c := newPoolClient(t, srv.URL)
 	err := c.CheckPermissions(context.Background(), internalgithub.PermissionCheck{Owners: []string{"acme"}, PRChecks: true})
-	assertMissing(t, err, []string{"statuses: read", "checks: read", "probed on acme/secret"})
+	assertMissing(t, err, []string{"statuses: read", "use a GitHub App or a classic PAT", "probed on acme/secret"})
 	if strings.Contains(err.Error(), "pull_requests") {
 		t.Errorf("error %q names pull_requests, which the probe read", err)
+	}
+	if strings.Contains(err.Error(), "checks: read (") {
+		t.Errorf("error %q asks for checks: read, which a fine-grained token cannot have", err)
 	}
 
 	for _, prChecks := range []bool{false, true} {

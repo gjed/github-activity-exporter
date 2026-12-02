@@ -161,8 +161,13 @@ func (c *Client) probeFineGrained(ctx context.Context, target string, owners []s
 	selections := []string{privateRepo(probeRepoAlias, "nameWithOwner")}
 	byAlias := map[string][]requirement{}
 	for _, r := range reqs {
-		if r.alias == "" {
+		if r.alias == "" || r.permission == "checks" {
+			// Fine-grained tokens have no Checks permission: a forbidden
+			// rollup names Commit statuses and fineGrainedChecksHint.
 			continue
+		}
+		if r.permission == "statuses" {
+			r.collector += "; " + fineGrainedChecksHint
 		}
 		if _, ok := byAlias[r.alias]; !ok {
 			selections = append(selections, privateRepo(r.alias, r.field))
@@ -212,6 +217,11 @@ func firstPathKey(path []any) string {
 	s, _ := path[0].(string)
 	return s
 }
+
+// fineGrainedChecksHint is added to a missing Commit statuses permission of
+// a fine-grained token: the rollup may also need Checks, which fine-grained
+// tokens cannot be granted.
+const fineGrainedChecksHint = "if granted and still forbidden, the rollup needs Checks: read, which a fine-grained token cannot have: use a GitHub App or a classic PAT"
 
 // missingError names every missing permission once, with the collectors
 // that need it, or returns nil when none is missing.
