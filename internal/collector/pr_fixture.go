@@ -33,6 +33,11 @@ type ExportedPRNode struct {
 	Labels         []string
 	Reviews        []string // review states ("APPROVED", "COMMENTED", etc.)
 	ReviewDecision *string
+	// Mergeable is the GraphQL MergeableState, served only to the checks query.
+	Mergeable string
+	// ChecksState is the state of the head commit's status check rollup, e.g.
+	// "SUCCESS"; empty means no rollup. Served only to the checks query.
+	ChecksState string
 }
 
 // FixturePRClient is a GraphQLClient stub serving Nodes like the GitHub
@@ -40,7 +45,8 @@ type ExportedPRNode struct {
 // $cursor variables and pages PageSize nodes at a time.
 type FixturePRClient struct {
 	Nodes []ExportedPRNode
-	// PageSize defaults to 100, the page size of the real query.
+	// PageSize defaults to the page size of the real query: 100, or 25 for
+	// the checks query.
 	PageSize int
 	// Err, when set, fails every query.
 	Err error
@@ -60,6 +66,11 @@ type FixtureRequest struct {
 	States  []string
 	Labels  []string
 	OrderBy string // "CREATED_AT" or "UPDATED_AT"
+	// Checks is true for the checks query, which also reads mergeable and
+	// the status check rollup.
+	Checks bool
+	// First is the page size the query asks for.
+	First int
 	// Cursor is the query's $cursor, empty for the first page.
 	Cursor string
 }
@@ -89,12 +100,16 @@ func (f *FixturePRClient) RequestCount(orderBy string) int {
 
 // Query fills q (a *prQuery) with one page of matching fixture nodes.
 func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[string]interface{}) error {
-	pq, ok := q.(*prQuery)
-	if !ok {
+	pq, plain := q.(*prQuery)
+	cq, checks := q.(*prChecksQuery)
+	if !plain && !checks {
 		return nil
 	}
 
-	req := FixtureRequest{}
+	req := FixtureRequest{Checks: checks, First: prPageSize}
+	if checks {
+		req.First = prChecksPageSize
+	}
 	if s, _ := vars["states"].(*[]githubv4.PullRequestState); s != nil {
 		for _, st := range *s {
 			req.States = append(req.States, string(st))
@@ -126,7 +141,7 @@ func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[strin
 		return errFixtureEventScan
 	}
 
-	var matched []prNode
+	var matched []prChecksNode
 	for _, n := range f.Nodes {
 		if len(req.States) > 0 && !containsFold(req.States, n.State) {
 			continue
@@ -134,11 +149,11 @@ func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[strin
 		if len(req.Labels) > 0 && !anyFold(req.Labels, n.Labels) {
 			continue
 		}
-		matched = append(matched, toPRNode(n))
+		matched = append(matched, toPRChecksNode(n))
 	}
 
 	sort.SliceStable(matched, func(i, j int) bool {
-		a, b := matched[i], matched[j]
+		a, b := matched[i].prNode, matched[j].prNode
 		if order.Field == githubv4.IssueOrderFieldUpdatedAt {
 			if order.Direction == githubv4.OrderDirectionAsc {
 				return a.UpdatedAt.Before(b.UpdatedAt)
@@ -157,16 +172,26 @@ func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[strin
 	}
 	size := f.PageSize
 	if size <= 0 {
-		size = 100
+		size = req.First
 	}
 	end := min(offset+size, len(matched))
 	if offset > end {
 		offset = end
 	}
 
-	pq.Repository.PullRequests.Nodes = matched[offset:end]
-	pq.Repository.PullRequests.PageInfo.HasNextPage = end < len(matched)
-	pq.Repository.PullRequests.PageInfo.EndCursor = githubv4.String(strconv.Itoa(end))
+	hasNext := end < len(matched)
+	endCursor := githubv4.String(strconv.Itoa(end))
+	if checks {
+		cq.Repository.PullRequests.Nodes = matched[offset:end]
+		cq.Repository.PullRequests.PageInfo.HasNextPage = hasNext
+		cq.Repository.PullRequests.PageInfo.EndCursor = endCursor
+		return nil
+	}
+	for _, n := range matched[offset:end] {
+		pq.Repository.PullRequests.Nodes = append(pq.Repository.PullRequests.Nodes, n.prNode)
+	}
+	pq.Repository.PullRequests.PageInfo.HasNextPage = hasNext
+	pq.Repository.PullRequests.PageInfo.EndCursor = endCursor
 	return nil
 }
 
@@ -175,6 +200,19 @@ type fixtureError string
 func (e fixtureError) Error() string { return string(e) }
 
 const errFixtureEventScan = fixtureError("fixture: event scan failed")
+
+func toPRChecksNode(n ExportedPRNode) prChecksNode {
+	node := prChecksNode{prNode: toPRNode(n), Mergeable: n.Mergeable}
+	if n.ChecksState != "" {
+		node.Commits.Nodes = append(node.Commits.Nodes, struct {
+			Commit struct {
+				StatusCheckRollup *struct{ State string }
+			}
+		}{})
+		node.Commits.Nodes[0].Commit.StatusCheckRollup = &struct{ State string }{State: n.ChecksState}
+	}
+	return node
+}
 
 func toPRNode(n ExportedPRNode) prNode {
 	node := prNode{

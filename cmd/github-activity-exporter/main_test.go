@@ -117,6 +117,11 @@ func TestPermissionCheckOwners(t *testing.T) {
 	if got := permissionCheck(repos); !slices.Equal(got.Owners, []string{"x", "y"}) || got.Dashboard {
 		t.Errorf("repos target: %+v", got)
 	}
+	on := true
+	checks := config.Target{Orgs: []config.OrgConfig{{Org: "a"}}, Collection: config.TargetCollection{PRChecks: &on}}
+	if got := permissionCheck(checks); !got.PRChecks || permissionCheck(orgs).PRChecks {
+		t.Errorf("pr_checks target: %+v, orgs target: %+v", got, permissionCheck(orgs))
+	}
 }
 
 // A target whose token lacks a permission fails to build and never becomes

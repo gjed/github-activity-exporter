@@ -23,6 +23,13 @@ import (
 
 const defaultLookbackDays = 30
 
+// Page sizes of prQuery and prChecksQuery, which struct tags cannot take from
+// constants; the fixture client serves pages of these sizes.
+const (
+	prPageSize       = 100
+	prChecksPageSize = 25
+)
+
 // GraphQLClient is the minimal interface used by PRCollector (satisfied by
 // *githubv4.Client).
 type GraphQLClient interface {
@@ -72,6 +79,38 @@ type prQuery struct {
 	} `graphql:"repository(owner: $owner, name: $name)"`
 }
 
+// prChecksNode is prNode plus the fields behind github.pr.checks, read only
+// by the open scan with PRChecks.
+type prChecksNode struct {
+	prNode
+	// Mergeable is the GraphQL MergeableState: MERGEABLE, CONFLICTING or
+	// UNKNOWN.
+	Mergeable string
+	// Commits holds the head commit; its rollup is nil when it has no checks.
+	Commits struct {
+		Nodes []struct {
+			Commit struct {
+				StatusCheckRollup *struct{ State string }
+			}
+		}
+	} `graphql:"commits(last: 1)"`
+}
+
+// prChecksQuery is prQuery for the open scan with PRChecks. The checks make
+// a page heavy enough that GitHub answers 100 PRs with HTTP 502, so it pages
+// 25 at a time; see openspec/changes/archive/*-pr-open-breakdown/design.md.
+type prChecksQuery struct {
+	Repository struct {
+		PullRequests struct {
+			Nodes    []prChecksNode
+			PageInfo struct {
+				HasNextPage bool
+				EndCursor   githubv4.String
+			}
+		} `graphql:"pullRequests(first: 25, states: $states, labels: $labels, orderBy: $orderBy, after: $cursor)"`
+	} `graphql:"repository(owner: $owner, name: $name)"`
+}
+
 // PRCollectorConfig holds configurable limits for the PR collector.
 type PRCollectorConfig struct {
 	// LookbackDays caps how far back the event window reaches. Defaults to 30.
@@ -88,6 +127,9 @@ type PRCollectorConfig struct {
 	PRAuthor bool
 	// PRMergedBy adds github.pr.merged_by to github.pr.merged.
 	PRMergedBy bool
+	// PRChecks makes the open scan read each PR's checks state and
+	// mergeability, for github.pr.checks.
+	PRChecks bool
 }
 
 // PRCollector fetches PRs via GraphQL and records OTel metrics.
@@ -129,6 +171,8 @@ type PRCollector struct {
 	closed       metric.Int64Counter
 	reviewStatus metric.Int64ObservableGauge
 	ageBucket    metric.Int64ObservableGauge
+	// checks is nil unless PRChecks.
+	checks metric.Int64ObservableGauge
 }
 
 // NewPRCollector creates a PRCollector that records metrics on the given meter.
@@ -255,6 +299,16 @@ func NewPRCollector(
 		return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubPrAgeBucket, err)
 	}
 
+	if cfg.PRChecks {
+		c.checks, err = meter.Int64ObservableGauge(semconv.MetricGitHubPrChecks,
+			metric.WithDescription("Open PRs grouped by checks state and mergeability."),
+			metric.WithUnit("{pr}"),
+		)
+		if err != nil {
+			return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubPrChecks, err)
+		}
+	}
+
 	return c, nil
 }
 
@@ -309,6 +363,9 @@ type prStats struct {
 	// ageBucketCount: (state, label, age bucket) → count of open PRs, with
 	// the same state and label points as countByStateAndLabel.
 	ageBucketCount map[ageBucketKey]int64
+	// checksCount: (state, label, checks state, mergeable) → count of open
+	// PRs; empty unless PRChecks.
+	checksCount map[checksKey]int64
 	// oldestOpenAge is the age in seconds of the oldest open PR, or 0 if none.
 	oldestOpenAge float64
 }
@@ -316,6 +373,8 @@ type prStats struct {
 type stateLabel struct{ state, label, author string }
 
 type ageBucketKey struct{ state, label, bucket string }
+
+type checksKey struct{ state, label, checks, mergeable string }
 
 // prEvents holds the PR events of one repo in one event window. They are
 // recorded only once both scans of the repo succeed.
@@ -538,6 +597,7 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 		authors:              make(map[string]bool),
 		reviewStatusCount:    make(map[string]int64),
 		ageBucketCount:       make(map[ageBucketKey]int64),
+		checksCount:          make(map[checksKey]int64),
 	}
 	if c.skipOpen {
 		return stats, nil
@@ -548,7 +608,8 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 	states := []githubv4.PullRequestState{githubv4.PullRequestStateOpen}
 	order := githubv4.IssueOrder{Field: githubv4.IssueOrderFieldCreatedAt, Direction: githubv4.OrderDirectionAsc}
 
-	err := c.paginate(ctx, repo, &states, order, func(pr *prNode) bool {
+	err := c.paginate(ctx, repo, &states, order, c.cfg.PRChecks, func(n *prChecksNode) bool {
+		pr := &n.prNode
 		state, labels, ok := c.match(pr)
 		if !ok {
 			return true
@@ -569,6 +630,14 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 		stats.ageBucketCount[ageBucketKey{state: state, bucket: bucket}]++
 		for _, l := range labels {
 			stats.ageBucketCount[ageBucketKey{state: state, label: l, bucket: bucket}]++
+		}
+
+		if c.cfg.PRChecks {
+			checks, mergeable := n.checksState(), mergeableState(n.Mergeable)
+			stats.checksCount[checksKey{state: state, checks: checks, mergeable: mergeable}]++
+			for _, l := range labels {
+				stats.checksCount[checksKey{state: state, label: l, checks: checks, mergeable: mergeable}]++
+			}
 		}
 
 		if state == semconv.AttrGitHubPrStateOpen {
@@ -620,7 +689,8 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 	}
 	order := githubv4.IssueOrder{Field: githubv4.IssueOrderFieldUpdatedAt, Direction: githubv4.OrderDirectionDesc}
 
-	err := c.paginate(ctx, repo, c.eventStates, order, func(pr *prNode) bool {
+	err := c.paginate(ctx, repo, c.eventStates, order, false, func(node *prChecksNode) bool {
+		pr := &node.prNode
 		cont := pr.UpdatedAt.After(since)
 		state, _, ok := c.match(pr)
 		if !ok {
@@ -709,14 +779,16 @@ func mergedAttrs(base []attribute.KeyValue, k mergerKey) metric.MeasurementOptio
 }
 
 // paginate runs the PR query with the given states and order, calling visit
-// for each node. It stops after the last page, or after a page in which
-// visit returned false for the last node.
+// for each node. With checks it runs prChecksQuery, else prQuery, whose nodes
+// carry no checks fields. It stops after the last page, or after a page in
+// which visit returned false for the last node.
 func (c *PRCollector) paginate(
 	ctx context.Context,
 	repo discovery.Repo,
 	states *[]githubv4.PullRequestState,
 	order githubv4.IssueOrder,
-	visit func(*prNode) bool,
+	checks bool,
+	visit func(*prChecksNode) bool,
 ) error {
 	var cursor *githubv4.String
 	for {
@@ -729,23 +801,39 @@ func (c *PRCollector) paginate(
 			"cursor":  cursor,
 		}
 
-		var q prQuery
-		if err := c.gql.Query(ctx, &q, vars); err != nil {
+		nodes, hasNext, endCursor, err := c.queryPage(ctx, vars, checks)
+		if err != nil {
 			return fmt.Errorf("graphql PR query for %s: %w", repo.FullName, err)
 		}
 
 		cont := true
-		nodes := q.Repository.PullRequests.Nodes
 		for i := range nodes {
 			cont = visit(&nodes[i])
 		}
 
-		if !q.Repository.PullRequests.PageInfo.HasNextPage || !cont {
+		if !hasNext || !cont {
 			return nil
 		}
-		endCursor := q.Repository.PullRequests.PageInfo.EndCursor
 		cursor = &endCursor
 	}
+}
+
+// queryPage reads one page with prChecksQuery or prQuery.
+func (c *PRCollector) queryPage(ctx context.Context, vars map[string]interface{}, checks bool) (nodes []prChecksNode, hasNext bool, end githubv4.String, err error) {
+	if checks {
+		var q prChecksQuery
+		err = c.gql.Query(ctx, &q, vars)
+		p := q.Repository.PullRequests
+		return p.Nodes, p.PageInfo.HasNextPage, p.PageInfo.EndCursor, err
+	}
+	var q prQuery
+	err = c.gql.Query(ctx, &q, vars)
+	p := q.Repository.PullRequests
+	nodes = make([]prChecksNode, len(p.Nodes))
+	for i := range p.Nodes {
+		nodes[i].prNode = p.Nodes[i]
+	}
+	return nodes, p.PageInfo.HasNextPage, p.PageInfo.EndCursor, err
 }
 
 // match applies the PR filters and returns the normalised state and labels.
@@ -869,6 +957,22 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 				obs.ObserveInt64(c.ageBucket, cnt, metric.WithAttributes(attrs...))
 			}
 
+			// pr.checks: same state and label points as pr.count.
+			if c.checks != nil {
+				for k, cnt := range r.stats.checksCount {
+					attrs := make([]attribute.KeyValue, 0, len(base)+4)
+					attrs = append(attrs, base...)
+					attrs = append(attrs, attribute.String(semconv.AttrGitHubPrState, k.state))
+					if k.label != "" {
+						attrs = append(attrs, attribute.String(semconv.AttrGitHubPrLabel, k.label))
+					}
+					attrs = append(attrs,
+						attribute.String(semconv.AttrGitHubPrChecksState, k.checks),
+						attribute.String(semconv.AttrGitHubPrMergeable, k.mergeable))
+					obs.ObserveInt64(c.checks, cnt, metric.WithAttributes(attrs...))
+				}
+			}
+
 			// pr.review_status
 			for rs, cnt := range r.stats.reviewStatusCount {
 				attrs := append(append([]attribute.KeyValue{}, base...), //nolint:gocritic
@@ -882,7 +986,11 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 
 // ObservableInstruments returns the observable instruments for batch RegisterCallback.
 func (c *PRCollector) ObservableInstruments() []metric.Observable {
-	return []metric.Observable{c.prCount, c.prAge, c.reviewStatus, c.ageBucket}
+	obs := []metric.Observable{c.prCount, c.prAge, c.reviewStatus, c.ageBucket}
+	if c.checks != nil {
+		obs = append(obs, c.checks)
+	}
+	return obs
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -920,6 +1028,39 @@ func ageBucket(age time.Duration) string {
 		return semconv.AttrGitHubPrAgeBucketD3090
 	default:
 		return semconv.AttrGitHubPrAgeBucketOver90d
+	}
+}
+
+// checksState returns the github.pr.checks_state of a PR: the state of its
+// head commit's status check rollup, none without a rollup. EXPECTED, a
+// required check that has not reported, is pending.
+func (n *prChecksNode) checksState() string {
+	if len(n.Commits.Nodes) == 0 || n.Commits.Nodes[0].Commit.StatusCheckRollup == nil {
+		return semconv.AttrGitHubPrChecksStateNone
+	}
+	switch n.Commits.Nodes[0].Commit.StatusCheckRollup.State {
+	case "SUCCESS":
+		return semconv.AttrGitHubPrChecksStateSuccess
+	case "FAILURE":
+		return semconv.AttrGitHubPrChecksStateFailure
+	case "PENDING", "EXPECTED":
+		return semconv.AttrGitHubPrChecksStatePending
+	case "ERROR":
+		return semconv.AttrGitHubPrChecksStateError
+	default:
+		return semconv.AttrGitHubPrChecksStateNone
+	}
+}
+
+// mergeableState maps a GraphQL MergeableState to a github.pr.mergeable value.
+func mergeableState(s string) string {
+	switch s {
+	case "MERGEABLE":
+		return semconv.AttrGitHubPrMergeableMergeable
+	case "CONFLICTING":
+		return semconv.AttrGitHubPrMergeableConflicting
+	default:
+		return semconv.AttrGitHubPrMergeableUnknown
 	}
 }
 

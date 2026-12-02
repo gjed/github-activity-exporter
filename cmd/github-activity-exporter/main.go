@@ -331,7 +331,7 @@ func buildTargetRunner(
 
 	// One limiter per target, shared by its collectors.
 	limiter := collector.NewLimiter(t.Concurrency())
-	prCfg := collector.PRCollectorConfig{LookbackDays: 30, Limiter: limiter, Tracer: tracing.tracer, PRAuthor: t.PRAuthor(), PRMergedBy: t.PRMergedBy()}
+	prCfg := collector.PRCollectorConfig{LookbackDays: 30, Limiter: limiter, Tracer: tracing.tracer, PRAuthor: t.PRAuthor(), PRMergedBy: t.PRMergedBy(), PRChecks: t.PRChecks()}
 	prColl, err := collector.NewPRCollector(ghc.GraphQL(), t.Filters.PRs, prCfg, otelMeter, logger)
 	if err != nil {
 		return nil, fmt.Errorf("build PR collector: %w", err)
@@ -374,7 +374,8 @@ func buildTargetRunner(
 }
 
 // permissionCheck describes what target t reads: its orgs entries, or the
-// owners of its explicit repos, and whether the dashboard collector runs.
+// owners of its explicit repos, whether the dashboard collector runs and
+// whether the PR collector reads checks.
 func permissionCheck(t config.Target) ghclient.PermissionCheck {
 	var owners []string
 	for _, o := range t.Orgs {
@@ -389,7 +390,7 @@ func permissionCheck(t config.Target) ghclient.PermissionCheck {
 			}
 		}
 	}
-	return ghclient.PermissionCheck{Target: t.Name, Owners: owners, Dashboard: t.RenovateDashboard.Enabled}
+	return ghclient.PermissionCheck{Target: t.Name, Owners: owners, Dashboard: t.RenovateDashboard.Enabled, PRChecks: t.PRChecks()}
 }
 
 // newDashboardCollector builds the Renovate Dependency Dashboard collector,
