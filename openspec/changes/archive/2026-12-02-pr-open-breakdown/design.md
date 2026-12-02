@@ -27,11 +27,11 @@
 
 - **Own query shape and page size for the open scan with checks on.** `statusCheckRollup` makes a page much heavier, and GitHub answers a heavy page with HTTP 502 or 504. Measured against `kubernetes/kubernetes` (open PRs, oldest first, the open-scan fields plus the checks fields, three to ten pages each):
 
-  | page size | result                                                                       |
-  | --------- | ---------------------------------------------------------------------------- |
-  | 100       | HTTP 502 after about 10 s, on the first page, in 2 of 2 runs                 |
-  | 50        | 4 pages of 4 in one run took 3.7 to 9.9 s; HTTP 502 on page 2 in another run |
-  | 25        | 13 pages of 13 returned 200, 1.7 to 6.2 s each (typical 2 s)                 |
+  | page size | result                                                                                                                  |
+  | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+  | 100       | HTTP 502 after 10 to 11 s in 3 of 3 runs, on the first page twice and on the second once (the one good page took 5.9 s) |
+  | 50        | 4 pages of 4 in one run took 3.7 to 9.9 s; HTTP 502 on page 2 in another run                                            |
+  | 25        | 19 pages of 19 returned 200, 1.7 to 6.2 s each (typical 2 s)                                                            |
 
   Page size 25 is the largest tried that never failed, so the open scan with checks on pages 25 at a time. The open scan reads the same fields as today, plus the checks fields: a leaner node (no reviews, sizes or merger) passed at 100 in 4 of 4 pages, but needs a second node type and a conversion to `prNode`, which is not worth it for an opt-in setting. `scanEvents` keeps `prQuery` and its 100: it never fetches the checks fields.
 
