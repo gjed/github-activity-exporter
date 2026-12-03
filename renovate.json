@@ -47,7 +47,9 @@
     {
       "customType": "regex",
       "description": "Track versions pinned with a `# renovate:` comment in workflow files",
-      "fileMatch": ["^\\.github/workflows/.*\\.ya?ml$"],
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.*\\.ya?ml$/"
+      ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[^\\n]*?(?:version: \"?|@)(?<currentValue>v?[0-9][^\\s\"]*)"
       ]
@@ -55,7 +57,9 @@
     {
       "customType": "regex",
       "description": "Track Weaver version in setup-weaver composite action",
-      "fileMatch": ["^\\.github/actions/setup-weaver/action\\.yml$"],
+      "managerFilePatterns": [
+        "/^\\.github/actions/setup-weaver/action\\.yml$/"
+      ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>[^\\s]+)\\s+default: \"(?<currentValue>[^\"]+)\""
       ],
@@ -64,9 +68,9 @@
     {
       "customType": "regex",
       "description": "Track Weaver version used in workflow files",
-      "fileMatch": [
-        "^\\.github/workflows/.*\\.yml$",
-        "^\\.github/workflows/.*\\.yaml$"
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.*\\.yml$/",
+        "/^\\.github/workflows/.*\\.yaml$/"
       ],
       "matchStrings": [
         "weaver-version: \"(?<currentValue>[^\"]+)\"\\s*# weaver"
@@ -78,7 +82,9 @@
     {
       "customType": "regex",
       "description": "Track Docker images pinned with a `// renovate:` comment in the e2e tests",
-      "fileMatch": ["^tests/e2e/.*\\.go$"],
+      "managerFilePatterns": [
+        "/^tests/e2e/.*\\.go$/"
+      ],
       "matchStrings": [
         "// renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[^\\n]*\"\\S+?:(?<currentValue>[^\"]+)\""
       ]
