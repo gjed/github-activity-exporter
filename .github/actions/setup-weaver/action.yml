@@ -6,7 +6,7 @@ inputs:
     description: "Weaver release version to install (e.g. '0.28.0')"
     required: true
     # renovate: datasource=github-releases depName=open-telemetry/weaver
-    default: "0.28.0"
+    default: "0.29.0"
 
 runs:
   using: composite
