@@ -24,6 +24,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -37,8 +38,23 @@ import (
 	sc "github.com/gjed/github-activity-exporter/internal/semconv"
 )
 
-const weaverVersion = "0.28.0"
-const weaverImage = "otel/weaver:v" + weaverVersion
+// weaverImage is the image every live-check test runs. Its version is
+// WEAVER_VERSION in the Makefile, the one pin besides the CI ones that Renovate
+// tracks: Renovate ignores tests/ by default, so a pin here would go stale.
+var weaverImage = "otel/weaver:v" + makefileWeaverVersion()
+
+func makefileWeaverVersion() string {
+	_, thisFile, _, _ := runtime.Caller(0)
+	makefile, err := os.ReadFile(filepath.Join(filepath.Dir(thisFile), "..", "..", "Makefile"))
+	if err != nil {
+		panic(fmt.Sprintf("read Makefile for WEAVER_VERSION: %v", err))
+	}
+	m := regexp.MustCompile(`(?m)^WEAVER_VERSION\s*\?=\s*(\S+)`).FindSubmatch(makefile)
+	if m == nil {
+		panic("WEAVER_VERSION not found in Makefile")
+	}
+	return string(m[1])
+}
 
 // TestLiveCheck_ConformsToSchema emits conforming metrics and asserts that
 // `weaver registry live-check` reports no schema violations.
