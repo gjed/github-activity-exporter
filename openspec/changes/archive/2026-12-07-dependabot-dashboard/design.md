@@ -26,9 +26,9 @@ The three metrics are gauges. `github.dependabot.alert.count` has one series per
 
 `panel(..., type="table")` renders a Grafana table, 24 wide and 10 high, taking `overrides` and `transformations` as dicts and lists that it renders with `tojson`; `target(..., table=true)` adds `"format": "table"`. The other types and targets produce the same text as before, so the existing dashboards do not change. The table panel's targets are instant queries: Grafana evaluates them at the end of the range, like a stat.
 
-### D2. Three instant queries merged by label, not one query per cell
+### D2. Four instant queries merged by label, not one query per cell
 
-The table has one query per column: open critical, open high, oldest critical age, merged with the `merge` transformation on `github.org` and `github.repo`, renamed and sorted with `organize` and `sortBy` (critical descending, then high descending). Counts are zero filled in PromQL: `<count of the severity> or <count of every severity> * 0`, so a repo with alerts and no critical shows 0 and sorts below a repo with one, instead of a null that sorts unpredictably. The age column has no fill: an empty cell is true, the repo has no open critical alert. A repo with no open alert has no series and no row, which is the right list for a triage table.
+The table has one query per column: open critical, open high, oldest critical age, merged with the `merge` transformation on `github.org` and `github.repo`, and renamed with `organize`. It is sorted on a fourth, hidden query, `critical * 1000000 + high` with the same fills, because the `sortBy` transformation of Grafana before 13.3.0 sorts by its first field only and the dashboard declares Grafana 11.0.0 as its minimum; the key is wrong for a repo with a million high alerts. Counts are zero filled in PromQL: `<count of the severity> or <count of every severity> * 0`, so a repo with alerts and no critical shows 0 and sorts below a repo with one, instead of a null that sorts unpredictably. The age column has no fill: an empty cell is true, the repo has no open critical alert. A repo with no open alert has no series and no row, which is the right list for a triage table.
 
 ### D3. A zero that is a zero, not missing data
 

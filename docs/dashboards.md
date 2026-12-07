@@ -39,4 +39,4 @@ The `scope` variable filters out development dependencies: select `runtime`. It 
 
 The `github_host` variable is a text box, default `github.com`, that the links use as their host. A target with `base_url` for GitHub Enterprise Server needs its web host there: type it in the variable, or set the default with the chart's `dashboard.dependabot.githubHost`. A deployment that mixes hosts has one link host at a time. There is no `team` variable: GitHub has no reliable source of repo ownership ([#150](https://github.com/gjed/github-activity-exporter/issues/150)).
 
-The table is built in Grafana from three instant queries, merged by `github.org` and `github.repo`, so its queries are tested by `make test-e2e` and its ranking and links are not.
+The table is built in Grafana from four instant queries, merged by `github.org` and `github.repo`; the fourth, critical alerts times a million plus high alerts, is the hidden column it sorts on, because the sort transformation of Grafana before 13.3.0 reads only its first field. Its queries are tested by `make test-e2e` and its ranking and links are not.
