@@ -32,7 +32,7 @@ The registry SHALL define every metric emitted by the exporter: name, instrument
 #### Scenario: Self-telemetry metrics imported from OTel semantic conventions
 
 - **WHEN** the registry is resolved
-- **THEN** `go.memory.used`, `go.memory.limit`, `go.memory.allocated`, `go.memory.allocations`, `go.memory.gc.goal`, `go.goroutine.count`, `go.processor.limit`, `go.config.gogc`, `go.schedule.duration`, `http.client.request.duration` and `http.client.request.body.size` come from the pinned OTel semantic conventions dependency through `imports`, and no file in `registry/` redefines them or their attributes
+- **THEN** `go.memory.used`, `go.memory.limit`, `go.memory.allocated`, `go.memory.allocations`, `go.memory.gc.goal`, `go.goroutine.count`, `go.processor.limit`, `go.config.gogc`, `go.schedule.duration` and `http.client.request.duration` come from the pinned OTel semantic conventions dependency through `imports`, and no file in `registry/` redefines them or their attributes
 
 #### Scenario: All attributes typed
 
