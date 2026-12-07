@@ -56,6 +56,54 @@ func TestDashboardCollectorRunsOnlyWhenEnabled(t *testing.T) {
 	}
 }
 
+// The Dependabot alert collector is built, and reads alerts, only for a target
+// that sets collection.dependabot_alerts; it reads them in batches of the
+// target's graphql_batch_size.
+func TestDependabotCollectorRunsOnlyWhenEnabled(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		reader := sdkmetric.NewManualReader()
+		meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("test")
+		alerts := &collector.FixtureAlertClient{Repos: map[string]collector.FixtureAlertRepo{"repo": {
+			Alerts: []collector.ExportedAlert{{Severity: "HIGH", Ecosystem: "NPM", Scope: "RUNTIME", CreatedAt: time.Now()}},
+		}}}
+		on := enabled
+		target := config.Target{Name: "tgt", Collection: config.TargetCollection{DependabotAlerts: &on}}
+
+		dep, err := newDependabotCollector(target, alerts, meter, nil, nil, nil)
+		if err != nil {
+			t.Fatalf("enabled=%v: newDependabotCollector: %v", enabled, err)
+		}
+		if (dep != nil) != enabled {
+			t.Fatalf("enabled=%v: collector built = %v", enabled, dep != nil)
+		}
+
+		r, err := collector.NewRunner(target, oneRepoSource{}, collector.RunnerCollectors{Dependabot: dep}, meter, nil)
+		if err != nil {
+			t.Fatalf("enabled=%v: NewRunner: %v", enabled, err)
+		}
+		r.RunOnce(context.Background())
+
+		if got := len(alerts.Requests()) > 0; got != enabled {
+			t.Errorf("enabled=%v: alerts requested = %v (%d calls)", enabled, got, len(alerts.Requests()))
+		}
+		var rm metricdata.ResourceMetrics
+		if err := reader.Collect(context.Background(), &rm); err != nil {
+			t.Fatalf("Collect: %v", err)
+		}
+		var series []string
+		for _, sm := range rm.ScopeMetrics {
+			for _, m := range sm.Metrics {
+				if strings.HasPrefix(m.Name, "github.dependabot.") {
+					series = append(series, m.Name)
+				}
+			}
+		}
+		if got := len(series) > 0; got != enabled {
+			t.Errorf("enabled=%v: github.dependabot.* metrics = %v", enabled, series)
+		}
+	}
+}
+
 // dashboardIssueClient serves one Renovate Dependency Dashboard issue.
 func dashboardIssueClient() *collector.FixtureIssueClient {
 	return &collector.FixtureIssueClient{Issues: []collector.ExportedIssueNode{{
@@ -121,6 +169,10 @@ func TestPermissionCheckOwners(t *testing.T) {
 	checks := config.Target{Orgs: []config.OrgConfig{{Org: "a"}}, Collection: config.TargetCollection{PRChecks: &on}}
 	if got := permissionCheck(checks); !got.PRChecks || permissionCheck(orgs).PRChecks {
 		t.Errorf("pr_checks target: %+v, orgs target: %+v", got, permissionCheck(orgs))
+	}
+	alerts := config.Target{Orgs: []config.OrgConfig{{Org: "a"}}, Collection: config.TargetCollection{DependabotAlerts: &on}}
+	if got := permissionCheck(alerts); !got.DependabotAlerts || got.PRChecks || permissionCheck(orgs).DependabotAlerts {
+		t.Errorf("dependabot_alerts target: %+v, orgs target: %+v", got, permissionCheck(orgs))
 	}
 }
 

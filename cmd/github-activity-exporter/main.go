@@ -355,10 +355,16 @@ func buildTargetRunner(
 		return nil, fmt.Errorf("build dashboard collector: %w", err)
 	}
 
+	depColl, err := newDependabotCollector(t, ghc, otelMeter, logger, limiter, tracing.tracer)
+	if err != nil {
+		return nil, fmt.Errorf("build dependabot collector: %w", err)
+	}
+
 	r, err := collector.NewRunner(t, disc, collector.RunnerCollectors{
-		PR:        prColl,
-		Issue:     issColl,
-		Dashboard: dashColl,
+		PR:         prColl,
+		Issue:      issColl,
+		Dashboard:  dashColl,
+		Dependabot: depColl,
 	}, otelMeter, logger, opts...)
 	if err != nil {
 		return nil, err
@@ -374,8 +380,9 @@ func buildTargetRunner(
 }
 
 // permissionCheck describes what target t reads: its orgs entries, or the
-// owners of its explicit repos, whether the dashboard collector runs and
-// whether the PR collector reads checks.
+// owners of its explicit repos, whether the dashboard collector runs,
+// whether the PR collector reads checks and whether the Dependabot alert
+// collector runs.
 func permissionCheck(t config.Target) ghclient.PermissionCheck {
 	var owners []string
 	for _, o := range t.Orgs {
@@ -390,7 +397,7 @@ func permissionCheck(t config.Target) ghclient.PermissionCheck {
 			}
 		}
 	}
-	return ghclient.PermissionCheck{Target: t.Name, Owners: owners, Dashboard: t.RenovateDashboard.Enabled, PRChecks: t.PRChecks()}
+	return ghclient.PermissionCheck{Target: t.Name, Owners: owners, Dashboard: t.RenovateDashboard.Enabled, PRChecks: t.PRChecks(), DependabotAlerts: t.DependabotAlerts()}
 }
 
 // newDashboardCollector builds the Renovate Dependency Dashboard collector,
@@ -410,6 +417,30 @@ func newDashboardCollector(
 	return collector.NewDashboardCollector(
 		gql,
 		envOr("RENOVATE_BOT_LOGIN", "renovate[bot]"),
+		meter,
+		logger,
+		collector.WithGraphQLBatchSize(t.BatchSize()),
+		collector.WithLimiter(limiter),
+		collector.WithTracer(tracer),
+	)
+}
+
+// newDependabotCollector builds the Dependabot alert collector, or returns
+// nil when the target does not set collection.dependabot_alerts; the Runner
+// skips a nil collector.
+func newDependabotCollector(
+	t config.Target,
+	gql collector.RawGraphQLClient,
+	meter metric.Meter,
+	logger *slog.Logger,
+	limiter *collector.Limiter,
+	tracer trace.Tracer,
+) (*collector.DependabotCollector, error) {
+	if !t.DependabotAlerts() {
+		return nil, nil
+	}
+	return collector.NewDependabotCollector(
+		gql,
 		meter,
 		logger,
 		collector.WithGraphQLBatchSize(t.BatchSize()),
