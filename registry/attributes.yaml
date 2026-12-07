@@ -172,6 +172,116 @@ attributes:
       first time a pull request is read.
     examples: ["mergeable", "conflicting", "unknown"]
 
+  - key: github.dependabot.alert.severity
+    type:
+      allow_custom_values: false
+      members:
+        - id: critical
+          value: "critical"
+          stability: development
+          brief: Critical severity.
+        - id: high
+          value: "high"
+          stability: development
+          brief: High severity.
+        - id: medium
+          value: "medium"
+          stability: development
+          brief: Medium severity, which the GitHub GraphQL API calls MODERATE.
+        - id: low
+          value: "low"
+          stability: development
+          brief: Low severity, also the severity of an alert GitHub reports as UNKNOWN.
+    stability: development
+    brief: Severity of the security advisory behind a Dependabot alert.
+    note: >
+      Recorded only when the target sets collection.dependabot_alerts, on
+      github.dependabot.alert.count and github.dependabot.alert.age.
+    examples: ["critical", "high", "medium", "low"]
+
+  - key: github.dependabot.alert.ecosystem
+    type:
+      allow_custom_values: false
+      members:
+        - id: actions
+          value: "actions"
+          stability: development
+          brief: GitHub Actions workflows.
+        - id: composer
+          value: "composer"
+          stability: development
+          brief: PHP Composer.
+        - id: erlang
+          value: "erlang"
+          stability: development
+          brief: Erlang and Elixir Hex packages.
+        - id: go
+          value: "go"
+          stability: development
+          brief: Go modules.
+        - id: maven
+          value: "maven"
+          stability: development
+          brief: Java Maven packages.
+        - id: npm
+          value: "npm"
+          stability: development
+          brief: JavaScript npm packages.
+        - id: nuget
+          value: "nuget"
+          stability: development
+          brief: .NET NuGet packages.
+        - id: pip
+          value: "pip"
+          stability: development
+          brief: Python packages on PyPI.
+        - id: pub
+          value: "pub"
+          stability: development
+          brief: Dart and Flutter pub packages.
+        - id: rubygems
+          value: "rubygems"
+          stability: development
+          brief: Ruby gems.
+        - id: rust
+          value: "rust"
+          stability: development
+          brief: Rust crates.
+        - id: swift
+          value: "swift"
+          stability: development
+          brief: Swift packages.
+        - id: other
+          value: "other"
+          stability: development
+          brief: An ecosystem not listed above, or none reported.
+    stability: development
+    brief: Package ecosystem of the vulnerable dependency behind a Dependabot alert.
+    note: >
+      Recorded only when the target sets collection.dependabot_alerts, on
+      github.dependabot.alert.count. The values are the ecosystems GitHub's
+      GraphQL API lists; one it adds later is reported as other.
+    examples: ["npm", "maven", "go", "pip", "actions"]
+
+  - key: github.dependabot.alert.scope
+    type:
+      allow_custom_values: false
+      members:
+        - id: runtime
+          value: "runtime"
+          stability: development
+          brief: The vulnerable dependency is used at runtime, or its scope is unknown.
+        - id: development
+          value: "development"
+          stability: development
+          brief: The vulnerable dependency is a development dependency.
+    stability: development
+    brief: Scope of the vulnerable dependency behind a Dependabot alert.
+    note: >
+      Recorded only when the target sets collection.dependabot_alerts, on
+      github.dependabot.alert.count.
+    examples: ["runtime", "development"]
+
   - key: github.issue.state
     type:
       allow_custom_values: false

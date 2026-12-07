@@ -55,6 +55,10 @@ attributes:
           value: "dashboard"
           stability: development
           brief: Renovate Dependency Dashboard collector.
+        - id: dependabot
+          value: "dependabot"
+          stability: development
+          brief: Dependabot alert collector.
     stability: development
     brief: Collector a span belongs to.
     examples: ["pr", "issue"]

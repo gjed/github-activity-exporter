@@ -29,6 +29,8 @@ type RunnerCollectors struct {
 	PR        *PRCollector
 	Issue     *IssueCollector
 	Dashboard *DashboardCollector
+	// Dependabot is nil unless the target sets collection.dependabot_alerts.
+	Dependabot *DependabotCollector
 }
 
 // Runner drives all collectors for one target on each collection cycle.
@@ -48,6 +50,7 @@ type Runner struct {
 	latestPR    *PRCollection
 	latestIssue *IssueCollection
 	latestDash  *DashboardCollection
+	latestDep   *DependabotCollection
 
 	// lastCollectedAt maps repo FullName to the start of the last cycle in
 	// which that repo's PRs were collected successfully. It is the start of
@@ -180,6 +183,9 @@ func NewRunner(
 	if colls.Dashboard != nil {
 		instruments = append(instruments, colls.Dashboard.ObservableInstruments()...)
 	}
+	if colls.Dependabot != nil {
+		instruments = append(instruments, colls.Dependabot.ObservableInstruments()...)
+	}
 
 	reg, err := meter.RegisterCallback(r.observableCallback, instruments...)
 	if err != nil {
@@ -196,6 +202,7 @@ func (r *Runner) observableCallback(ctx context.Context, obs metric.Observer) er
 	pr := r.latestPR
 	issue := r.latestIssue
 	dash := r.latestDash
+	dep := r.latestDep
 	r.mu.RUnlock()
 
 	if r.collectors.PR != nil && pr != nil {
@@ -210,6 +217,11 @@ func (r *Runner) observableCallback(ctx context.Context, obs metric.Observer) er
 	}
 	if r.collectors.Dashboard != nil && dash != nil {
 		if err := r.collectors.Dashboard.ObservableRegistration(dash)(ctx, obs); err != nil {
+			return err
+		}
+	}
+	if r.collectors.Dependabot != nil && dep != nil {
+		if err := r.collectors.Dependabot.ObservableRegistration(dep)(ctx, obs); err != nil {
 			return err
 		}
 	}
@@ -346,6 +358,7 @@ func (r *Runner) collect(ctx context.Context, cycle trace.Span) bool {
 		prColl   *PRCollection
 		issColl  *IssueCollection
 		dashColl *DashboardCollection
+		depColl  *DependabotCollection
 	)
 
 	// The collectors run at the same time; their requests share the target's
@@ -398,13 +411,30 @@ func (r *Runner) collect(ctx context.Context, cycle trace.Span) bool {
 			}
 		})
 	}
+
+	if r.collectors.Dependabot != nil {
+		wg.Go(func() {
+			cctx, span := r.startCollect(ctx, semconv.AttrGitHubExporterCollectorDependabot)
+			var err error
+			depColl, err = r.collectors.Dependabot.Collect(cctx, r.target, repos)
+			if err != nil {
+				r.logger.ErrorContext(cctx, "dependabot alert collection failed", semconv.AttrExporterTarget, r.target, "err", err)
+			}
+			if depColl != nil {
+				endCollect(span, len(depColl.failed), depColl.errType, err)
+			} else {
+				endCollect(span, 0, "", err)
+			}
+		})
+	}
 	wg.Wait()
 
 	if cycle.IsRecording() {
 		outcome := semconv.AttrGitHubExporterCycleOutcomeSuccess
 		if (prColl != nil && len(prColl.failed) > 0) ||
 			(issColl != nil && len(issColl.failed) > 0) ||
-			(dashColl != nil && len(dashColl.failed) > 0) {
+			(dashColl != nil && len(dashColl.failed) > 0) ||
+			(depColl != nil && len(depColl.failed) > 0) {
 			outcome = semconv.AttrGitHubExporterCycleOutcomePartial
 		}
 		cycle.SetAttributes(attribute.String(semconv.AttrGitHubExporterCycleOutcome, outcome))
@@ -434,6 +464,7 @@ func (r *Runner) collect(ctx context.Context, cycle trace.Span) bool {
 	r.latestPR = prColl
 	r.latestIssue = issColl
 	r.latestDash = dashColl
+	r.latestDep = depColl
 	r.lastCollectedAt = next
 	r.mu.Unlock()
 
@@ -445,6 +476,9 @@ func (r *Runner) collect(ctx context.Context, cycle trace.Span) bool {
 	}
 	if dashColl != nil {
 		r.recordAPIErrors(ctx, len(dashColl.FailedRepos()), semconv.AttrGitHubApiEndpointGraphQL)
+	}
+	if depColl != nil {
+		r.recordAPIErrors(ctx, len(depColl.FailedRepos()), semconv.AttrGitHubApiEndpointGraphQL)
 	}
 	if r.self != nil {
 		r.self.RecordScrapeDuration(ctx, r.target, start)

@@ -7,6 +7,18 @@ package semconv
 // Metric name constants generated from the OTel Weaver registry.
 // All metric instrumentation MUST reference these constants — no magic strings.
 const (
+// MetricGitHubDependabotAlertAge is the metric name for github.dependabot.alert.age.
+	// Age in seconds of the oldest open Dependabot alert (time since creation).
+	// Instrument: gauge, Unit: s, Stability: development
+	MetricGitHubDependabotAlertAge = "github.dependabot.alert.age"
+// MetricGitHubDependabotAlertCount is the metric name for github.dependabot.alert.count.
+	// Number of open Dependabot alerts grouped by severity, ecosystem and scope.
+	// Instrument: gauge, Unit: {alert}, Stability: development
+	MetricGitHubDependabotAlertCount = "github.dependabot.alert.count"
+// MetricGitHubDependabotAlertsEnabled is the metric name for github.dependabot.alerts.enabled.
+	// 1 when the repo has Dependabot alerts enabled and the credential can read them, 0 otherwise.
+	// Instrument: gauge, Unit: 1, Stability: development
+	MetricGitHubDependabotAlertsEnabled = "github.dependabot.alerts.enabled"
 // MetricGitHubIssueAge is the metric name for github.issue.age.
 	// Age of the oldest open GitHub issue in seconds (time since creation).
 	// Instrument: gauge, Unit: s, Stability: development
@@ -112,6 +124,9 @@ type MetricDef struct {
 // Metrics lists every metric declared in the registry. Tests use it to check
 // that emitted names equal the registry names.
 var Metrics = []MetricDef{
+	{Name: MetricGitHubDependabotAlertAge, Instrument: "gauge", Unit: "s"},
+	{Name: MetricGitHubDependabotAlertCount, Instrument: "gauge", Unit: "{alert}"},
+	{Name: MetricGitHubDependabotAlertsEnabled, Instrument: "gauge", Unit: "1"},
 	{Name: MetricGitHubIssueAge, Instrument: "gauge", Unit: "s"},
 	{Name: MetricGitHubIssueCount, Instrument: "updowncounter", Unit: "{issue}"},
 	{Name: MetricGitHubPrAge, Instrument: "gauge", Unit: "s"},

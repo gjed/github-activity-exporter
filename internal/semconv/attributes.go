@@ -20,6 +20,18 @@ const (
 	// GitHub API rate limit pool, as named by the X-RateLimit-Resource response header.
 	// Stability: development
 	AttrGitHubApiRateLimitResource = "github.api.rate_limit.resource"
+// AttrGitHubDependabotAlertEcosystem is the key for the github.dependabot.alert.ecosystem attribute.
+	// Package ecosystem of the vulnerable dependency behind a Dependabot alert.
+	// Stability: development
+	AttrGitHubDependabotAlertEcosystem = "github.dependabot.alert.ecosystem"
+// AttrGitHubDependabotAlertScope is the key for the github.dependabot.alert.scope attribute.
+	// Scope of the vulnerable dependency behind a Dependabot alert.
+	// Stability: development
+	AttrGitHubDependabotAlertScope = "github.dependabot.alert.scope"
+// AttrGitHubDependabotAlertSeverity is the key for the github.dependabot.alert.severity attribute.
+	// Severity of the security advisory behind a Dependabot alert.
+	// Stability: development
+	AttrGitHubDependabotAlertSeverity = "github.dependabot.alert.severity"
 // AttrGitHubIssueLabel is the key for the github.issue.label attribute.
 	// A label applied to the GitHub issue.
 	// Stability: development
@@ -132,6 +144,37 @@ AttrGitHubApiRateLimitResourceOther = "other"
 
 
 
+// Values for github.dependabot.alert.ecosystem
+AttrGitHubDependabotAlertEcosystemActions = "actions"
+AttrGitHubDependabotAlertEcosystemComposer = "composer"
+AttrGitHubDependabotAlertEcosystemErlang = "erlang"
+AttrGitHubDependabotAlertEcosystemGo = "go"
+AttrGitHubDependabotAlertEcosystemMaven = "maven"
+AttrGitHubDependabotAlertEcosystemNpm = "npm"
+AttrGitHubDependabotAlertEcosystemNuget = "nuget"
+AttrGitHubDependabotAlertEcosystemPip = "pip"
+AttrGitHubDependabotAlertEcosystemPub = "pub"
+AttrGitHubDependabotAlertEcosystemRubygems = "rubygems"
+AttrGitHubDependabotAlertEcosystemRust = "rust"
+AttrGitHubDependabotAlertEcosystemSwift = "swift"
+AttrGitHubDependabotAlertEcosystemOther = "other"
+
+
+
+// Values for github.dependabot.alert.scope
+AttrGitHubDependabotAlertScopeRuntime = "runtime"
+AttrGitHubDependabotAlertScopeDevelopment = "development"
+
+
+
+// Values for github.dependabot.alert.severity
+AttrGitHubDependabotAlertSeverityCritical = "critical"
+AttrGitHubDependabotAlertSeverityHigh = "high"
+AttrGitHubDependabotAlertSeverityMedium = "medium"
+AttrGitHubDependabotAlertSeverityLow = "low"
+
+
+
 
 
 // Values for github.issue.state
@@ -207,6 +250,7 @@ AttrRenovateDashboardSectionPending = "pending"
 AttrGitHubExporterCollectorPr = "pr"
 AttrGitHubExporterCollectorIssue = "issue"
 AttrGitHubExporterCollectorDashboard = "dashboard"
+AttrGitHubExporterCollectorDependabot = "dependabot"
 
 
 
@@ -258,6 +302,43 @@ func AttrGitHubApiRateLimitResourceValues() []string {
 		"code_scanning_autofix",
 		"audit_log",
 		"other",
+	}
+}
+
+// AttrGitHubDependabotAlertEcosystemValues returns every github.dependabot.alert.ecosystem value.
+func AttrGitHubDependabotAlertEcosystemValues() []string {
+	return []string{
+		"actions",
+		"composer",
+		"erlang",
+		"go",
+		"maven",
+		"npm",
+		"nuget",
+		"pip",
+		"pub",
+		"rubygems",
+		"rust",
+		"swift",
+		"other",
+	}
+}
+
+// AttrGitHubDependabotAlertScopeValues returns every github.dependabot.alert.scope value.
+func AttrGitHubDependabotAlertScopeValues() []string {
+	return []string{
+		"runtime",
+		"development",
+	}
+}
+
+// AttrGitHubDependabotAlertSeverityValues returns every github.dependabot.alert.severity value.
+func AttrGitHubDependabotAlertSeverityValues() []string {
+	return []string{
+		"critical",
+		"high",
+		"medium",
+		"low",
 	}
 }
 
@@ -336,6 +417,7 @@ func AttrGitHubExporterCollectorValues() []string {
 		"pr",
 		"issue",
 		"dashboard",
+		"dependabot",
 	}
 }
 

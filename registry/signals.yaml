@@ -350,6 +350,82 @@ metrics:
       - ref: github.repo
         requirement_level: required
 
+  # ── GitHub Dependabot Alert Metrics ────────────────────────────────────────
+
+  - name: github.dependabot.alert.count
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.dependabot.alert.count
+        type: gauge
+    unit: "{alert}"
+    stability: development
+    requirement_level: opt_in
+    brief: Number of open Dependabot alerts grouped by severity, ecosystem and scope.
+    note: >
+      Recorded only when the target sets collection.dependabot_alerts. A
+      combination with no open alert has no data point, and a repo whose alerts
+      are disabled or unreadable has none (see github.dependabot.alerts.enabled).
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: github.org
+        requirement_level: required
+      - ref: github.repo
+        requirement_level: required
+      - ref: github.dependabot.alert.severity
+        requirement_level: required
+      - ref: github.dependabot.alert.ecosystem
+        requirement_level: required
+      - ref: github.dependabot.alert.scope
+        requirement_level: required
+
+  - name: github.dependabot.alert.age
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.dependabot.alert.age
+        type: gauge
+    unit: s
+    stability: development
+    requirement_level: opt_in
+    brief: Age in seconds of the oldest open Dependabot alert (time since creation).
+    note: >
+      Recorded only when the target sets collection.dependabot_alerts, once per
+      repo and severity with an open alert. A severity with no open alert has no
+      data point.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: github.org
+        requirement_level: required
+      - ref: github.repo
+        requirement_level: required
+      - ref: github.dependabot.alert.severity
+        requirement_level: required
+
+  - name: github.dependabot.alerts.enabled
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.dependabot.alerts.enabled
+        type: gauge
+    unit: "1"
+    stability: development
+    requirement_level: opt_in
+    brief: 1 when the repo has Dependabot alerts enabled and the credential can read them, 0 otherwise.
+    note: >
+      Recorded only when the target sets collection.dependabot_alerts, once per
+      repo collected in the cycle, so a repo with alerts off does not look like
+      a repo with no open alerts.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: github.org
+        requirement_level: required
+      - ref: github.repo
+        requirement_level: required
+
   # ── Renovate Dashboard Metrics ─────────────────────────────────────────────
 
   - name: renovate.dashboard.queue
