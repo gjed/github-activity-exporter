@@ -108,8 +108,8 @@ const longCollectionInterval = 15 * time.Minute / timeScale
 // the default export.interval, both scaled. Every rate() panel of every
 // generated dashboard must have a value at every step of the dashboard's
 // default Min interval (a ratio of rates aside), and the cycle counter must
-// change once per cycle, not once per push. A dashboard of gauges only has
-// nothing to check; at least one dashboard must have a rate() panel.
+// change once per cycle, not once per push. Every dashboard but the Dependabot
+// one, which has gauges only, must have a rate() panel.
 func TestDashboardContinuity(t *testing.T) {
 	requireDocker(t)
 
@@ -157,7 +157,6 @@ func TestDashboardContinuity(t *testing.T) {
 	end := time.Now()
 	t.Logf("sampling %s..%s, step %s (min_step %s scaled), window %s", start.Format(time.RFC3339Nano), end.Format(time.RFC3339Nano), step, minStep, window)
 
-	var ratePanels int
 	for _, dt := range dashboards {
 		withTime := map[string]string{"__rate_interval": promDuration(window), "__interval": promDuration(window)}
 		for k, v := range dt.vars {
@@ -188,13 +187,12 @@ func TestDashboardContinuity(t *testing.T) {
 				})
 			}
 			if checked == 0 {
-				t.Skip("dashboard has no rate() panel")
+				if dt.file != dependabotDashboard {
+					t.Fatal("dashboard has no rate() panel")
+				}
+				t.Skip("the Dependabot dashboard has gauges only")
 			}
-			ratePanels += checked
 		})
-	}
-	if ratePanels == 0 {
-		t.Fatal("no dashboard has a rate() panel")
 	}
 
 	t.Run("pushes repeat the cycle count", func(t *testing.T) {

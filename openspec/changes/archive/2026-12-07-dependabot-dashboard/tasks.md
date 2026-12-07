@@ -2,7 +2,7 @@
 
 - [x] 1.1 Add the table panel and the table-format target to `templates/grafana/_macros.j2`, with the existing dashboards' output unchanged
 - [x] 1.2 Add `templates/grafana/dependabot.json.j2` and register it in `templates/grafana/weaver.yaml`; `make generate`
-- [x] 1.3 e2e: a low alert in the mock fixture, a check of the Summary row against `fixtureAlerts`, and the continuity test tolerating a dashboard without a `rate()` panel
+- [x] 1.3 e2e: a low alert in the mock fixture, a check of the Summary row against `fixtureAlerts`, and the continuity test skipping the gauges-only Dependabot dashboard
 
 ## 2. Chart
 

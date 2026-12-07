@@ -54,7 +54,7 @@ The issue wants one "when `github.repo.team` is set". There is no such attribute
 
 The mock's alerts gain one low alert, so every Summary stat has a non-zero value to compare. A new check, like `checkSummaryTotals`, runs the Summary row's stats as instant queries and compares each with what `fixtureAlerts` implies: the count per severity, repos with a critical alert, repos with alerts disabled. Every other query of the dashboard is covered by `TestDashboardQueries`, which requires data. The mock has two repos, one with alerts disabled, so the ranking of the table is not compared in the e2e; its queries run, and the ranking is Grafana's `sortBy`.
 
-`TestDashboardContinuity` required every dashboard to have a `rate()` panel, which a dashboard of gauges cannot have. It now skips such a dashboard and requires at least one `rate()` panel across all of them, so the check still fails if the macros stop producing rate queries.
+`TestDashboardContinuity` required every dashboard to have a `rate()` panel, which a dashboard of gauges cannot have. It now skips the Dependabot dashboard, which has gauges only, and still fails for any other dashboard without one.
 
 ## Risks / Trade-offs
 
