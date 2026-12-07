@@ -32,7 +32,7 @@ import (
 var selfTelemetryMetrics = []string{
 	"go.memory.used", "go.memory.allocated", "go.memory.allocations", "go.memory.gc.goal",
 	"go.goroutine.count", "go.processor.limit", "go.config.gogc", "go.schedule.duration",
-	"http.client.request.duration", "http.client.request.body.size",
+	"http.client.request.duration",
 }
 
 // newSelfTelemetry builds the self-telemetry providers as main.go does, with

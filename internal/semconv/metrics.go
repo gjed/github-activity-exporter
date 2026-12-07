@@ -157,7 +157,6 @@ var Metrics = []MetricDef{
 	{Name: "go.memory.used", Instrument: "updowncounter", Unit: "By"},
 	{Name: "go.processor.limit", Instrument: "updowncounter", Unit: "{thread}"},
 	{Name: "go.schedule.duration", Instrument: "histogram", Unit: "s"},
-	{Name: "http.client.request.body.size", Instrument: "histogram", Unit: "By"},
 	{Name: "http.client.request.duration", Instrument: "histogram", Unit: "s"},
 	{Name: MetricRenovateDashboardParseError, Instrument: "gauge", Unit: "{error}"},
 	{Name: MetricRenovateDashboardQueue, Instrument: "gauge", Unit: "{pr}"},

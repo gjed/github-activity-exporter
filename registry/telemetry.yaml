@@ -20,7 +20,6 @@ imports:
     - go.config.gogc
     - go.schedule.duration
     - http.client.request.duration
-    - http.client.request.body.size
 metric_refinements:
   - id: github_activity_exporter.go.memory.used
     ref: go.memory.used
@@ -87,14 +86,4 @@ metric_refinements:
     annotations:
       prometheus:
         name: http.client.request.duration
-        type: histogram
-  - id: github_activity_exporter.http.client.request.body.size
-    ref: http.client.request.body.size
-    attributes:
-      - ref: url.template
-        requirement_level:
-          conditionally_required: If the request path is one of the GitHub routes the exporter calls.
-    annotations:
-      prometheus:
-        name: http.client.request.body.size
         type: histogram

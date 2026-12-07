@@ -31,9 +31,8 @@ const (
 // REST API root baseURL. With a nil MeterProvider and a nil TracerProvider it
 // is http.DefaultTransport.
 //
-// With mp, every request is recorded as http.client.request.duration and
-// http.client.request.body.size (OTel HTTP client semantic conventions), with
-// url.template for the routes the exporter calls and error.type for 4xx and
+// With mp, every request is recorded as http.client.request.duration (OTel
+// HTTP client semantic conventions), with url.template for the routes the exporter calls and error.type for 4xx and
 // 5xx responses.
 //
 // With tp, every request is an HTTP client span named "{method} {url.template}"
