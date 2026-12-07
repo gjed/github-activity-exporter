@@ -90,11 +90,12 @@ The system SHALL generate a `internal/semconv/` Go package from the Weaver regis
 
 ### Requirement: Grafana dashboard generated from schema
 
-The system SHALL generate four Grafana dashboards from the Weaver registry using Jinja2 templates:
+The system SHALL generate five Grafana dashboards from the Weaver registry using Jinja2 templates:
 
 - `dashboards/github-activity.json` (KPI dashboard): only metrics in the `github.*` namespace. It SHALL define the variables `datasource`, `job`, `target`, `org`, `repo`, `author` and `min_step`, and no variable SHALL resolve from a `github_exporter.*` or self-telemetry metric.
 - `dashboards/github-activity-renovate.json` (Renovate dashboard): the `github.pr.*` and `renovate.*` metrics. It SHALL define the variables `datasource`, `job`, `target`, `org`, `repo`, `bot` and `min_step`.
 - `dashboards/github-activity-prs.json` (PR dashboard): only `github.pr.*` metrics. It SHALL define the variables `datasource`, `job`, `target`, `org`, `repo`, `author` and `min_step`.
+- `dashboards/github-activity-dependabot.json` (Dependabot dashboard): only `github.dependabot.*` metrics. It SHALL define the variables `datasource`, `job`, `target`, `org`, `repo`, `scope`, `github_host` and `min_step`.
 - `dashboards/github-activity-exporter.json` (exporter dashboard): every `github_exporter.*` metric of the registry and the self-telemetry runtime and HTTP client metrics. It SHALL define the variables `datasource`, `job`, `target` and `min_step`.
 
 Every panel query SHALL be built from the metric's `annotations.prometheus.name` and `annotations.prometheus.type` in UTF-8 PromQL syntax, with names and UTF-8 label names quoted; for an imported metric the annotation comes from its refinement. Every dashboard SHALL filter every query by `job` and, for metrics recorded per target, by `exporter.target`. Every gauge query SHALL reduce its series to one per metric identity, with `max`, before the panel's own aggregation: the identity is `job`, `exporter.target` for metrics recorded per target, and every attribute the registry declares on the metric.
@@ -136,7 +137,7 @@ Every panel query SHALL be built from the metric's `annotations.prometheus.name`
 
 #### Scenario: Dashboard scope enforced at generation
 
-- **WHEN** the KPI or PR template queries a metric outside `github.*`, the Renovate template one outside `github.pr.*` and `renovate.*`, a panel filters by a label its metric does not declare, or the exporter template leaves a `github_exporter.*` registry metric without a panel
+- **WHEN** the KPI template queries a metric outside `github.*`, the PR template one outside `github.pr.*`, the Dependabot template one outside `github.dependabot.*`, the Renovate template one outside `github.pr.*` and `renovate.*`, a panel filters by a label its metric does not declare, or the exporter template leaves a `github_exporter.*` registry metric without a panel
 - **THEN** `make generate` fails
 
 #### Scenario: KPI variables without self-metrics
@@ -353,3 +354,45 @@ Every generated dashboard SHALL carry the same tag and a link of type `dashboard
 
 - **WHEN** the user follows the Renovate link from the KPI dashboard with `job`, `org` and a time range set
 - **THEN** the Renovate dashboard opens with the same `job`, `org` and time range
+
+### Requirement: Dependabot dashboard
+
+The Dependabot dashboard SHALL show, from `github.dependabot.alert.count`, `github.dependabot.alert.age` and `github.dependabot.alerts.enabled`:
+
+- A Summary row of stat panels: open alerts for each severity (critical, high, medium, low), the number of repos with a critical alert, and the number of repos with `github.dependabot.alerts.enabled` 0. A count stat SHALL show 0, not no data, while the target records `github.dependabot.alerts.enabled`, and no data while it does not. The description of the disabled-alerts panel SHALL say that 0 means alerts are disabled on the repo or the credential cannot read them.
+- A table of repos ranked by open critical alerts, then open high alerts, both descending, with the age of the oldest open critical alert and a link on the repo to `https://<github_host>/<org>/<repo>/security/dependabot`. A repo with alerts and none critical or high SHALL show 0, not an empty cell.
+- Breakdowns of open alerts over time by `github.dependabot.alert.ecosystem` and by `github.dependabot.alert.scope`, and a trend of open alerts by `github.dependabot.alert.severity`.
+
+#### Scenario: Severity totals
+
+- **WHEN** a repo has one critical, one high and one medium open alert
+- **THEN** the Summary row shows 1 critical, 1 high, 1 medium and 0 low alerts
+
+#### Scenario: Repos with alerts off
+
+- **WHEN** a target collects Dependabot alerts and one of its repos has `github.dependabot.alerts.enabled` 0
+- **THEN** the Summary row counts that repo under repos with alerts disabled, and no alert panel counts it as clean
+
+#### Scenario: Ranking
+
+- **WHEN** repo A has two critical alerts and repo B has one critical and five high
+- **THEN** the table lists A before B, and B before a repo with no critical alert and ten high ones
+
+#### Scenario: Collection off
+
+- **WHEN** no target sets `collection.dependabot_alerts`
+- **THEN** every panel of the Dependabot dashboard has no data
+
+### Requirement: Dependabot dashboard variables
+
+The `scope` variable SHALL be a multi-select, All by default with the value `.*`, listing the values of `github.dependabot.alert.scope`; choosing `runtime` filters out development dependencies. Every `github.dependabot.alert.count` query SHALL filter by it except the breakdown by scope, which shows the whole split. `github.dependabot.alert.age` has no scope attribute and SHALL NOT be filtered, and the description of every panel that reads it SHALL say so. The `github_host` variable SHALL be a text box, default `github.com`, that the link uses as its host. There SHALL be no `team` variable: GitHub has no source of repo ownership the exporter can read.
+
+#### Scenario: Development dependencies filtered out
+
+- **WHEN** the user selects `scope=runtime`
+- **THEN** the Summary row, the table, the ecosystem breakdown and the trend count only runtime alerts, and the age of the oldest critical alert is unchanged
+
+#### Scenario: Link to the alerts
+
+- **WHEN** the user follows the link of the row of repo `acme/web` with `github_host` set to `github.example.com`
+- **THEN** the browser opens `https://github.example.com/acme/web/security/dependabot`
