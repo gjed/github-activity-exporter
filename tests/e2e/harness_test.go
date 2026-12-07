@@ -146,6 +146,7 @@ targets:
     collection:
       pr_author: true
       pr_checks: true
+      dependabot_alerts: true
 `, collectionInterval, testExportInterval, otlpURL, freePort(t), selfTelemetry, apiURL)
 	return runExporter(t, cfg, "GOMEMLIMIT=512MiB").exited // go.memory.limit is reported only under a memory limit
 }

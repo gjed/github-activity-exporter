@@ -131,8 +131,9 @@ type mockGitHub struct {
 	// InstallationToken is the token the GitHub App token exchange returns.
 	InstallationToken string
 
-	fixturePRs map[string][]gqlPR
-	fixtureIss map[string][]gqlIssue
+	fixturePRs    map[string][]gqlPR
+	fixtureIss    map[string][]gqlIssue
+	fixtureAlerts map[string]gqlAlertRepo
 
 	mu           sync.Mutex
 	nextNumber   int
@@ -150,6 +151,7 @@ func newMockGitHub(t *testing.T) *mockGitHub {
 	m := &mockGitHub{
 		fixturePRs:        fixturePRs(now),
 		fixtureIss:        fixtureIssues(now),
+		fixtureAlerts:     fixtureAlerts(now),
 		eventPRs:          make(map[string][]gqlPR),
 		nextNumber:        1000,
 		InstallationToken: "ghs_e2e",
@@ -218,7 +220,8 @@ func (m *mockGitHub) app(w http.ResponseWriter, _ *http.Request) {
 
 // installationToken answers the token exchange with InstallationToken and
 // the read permissions the collectors need, with checks and statuses for
-// collection.pr_checks.
+// collection.pr_checks and vulnerability_alerts for
+// collection.dependabot_alerts.
 func (m *mockGitHub) installationToken(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -226,7 +229,7 @@ func (m *mockGitHub) installationToken(w http.ResponseWriter, _ *http.Request) {
 		"token":                m.InstallationToken,
 		"expires_at":           time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 		"repository_selection": "all",
-		"permissions":          map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read", "statuses": "read", "checks": "read"},
+		"permissions":          map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read", "statuses": "read", "checks": "read", "vulnerability_alerts": "read"},
 	})
 }
 
@@ -388,6 +391,9 @@ func (m *mockGitHub) batch(w http.ResponseWriter, body []byte) bool {
 			data[alias] = m.issueCounts(fullName, states)
 		case createdBy != "" && strings.Contains(req.Query, "issues(first: 100, states: OPEN, filterBy: $filterBy"):
 			data[alias] = m.dashboard(fullName, createdBy)
+		case strings.Contains(req.Query, "vulnerabilityAlerts(first: 100, states: OPEN, after: $cursor)"):
+			cursor, _ := req.Variables["cursor"].(string)
+			data[alias] = m.alerts(fullName, cursor)
 		default:
 			return false
 		}
@@ -471,6 +477,61 @@ func (m *mockGitHub) dashboard(fullName, createdBy string) map[string]any {
 			"nodes":    nodes,
 			"pageInfo": map[string]any{"hasNextPage": false, "endCursor": ""},
 		},
+	}
+}
+
+// gqlAlertRepo is a fixture repo's Dependabot alerts, as the GraphQL
+// vulnerabilityAlerts connection describes them.
+type gqlAlertRepo struct {
+	Disabled bool
+	Alerts   []gqlAlert
+}
+
+type gqlAlert struct {
+	CreatedAt             time.Time `json:"createdAt"`
+	DependencyScope       string    `json:"dependencyScope"`
+	SecurityVulnerability struct {
+		Severity string `json:"severity"`
+		Package  struct {
+			Ecosystem string `json:"ecosystem"`
+		} `json:"package"`
+	} `json:"securityVulnerability"`
+}
+
+func newGQLAlert(createdAt time.Time, severity, ecosystem, scope string) gqlAlert {
+	a := gqlAlert{CreatedAt: createdAt, DependencyScope: scope}
+	a.SecurityVulnerability.Severity = severity
+	a.SecurityVulnerability.Package.Ecosystem = ecosystem
+	return a
+}
+
+// alerts returns the Dependabot alert query's repository: the enabled flag
+// and the open alerts on one page, which holds them all.
+func (m *mockGitHub) alerts(fullName, cursor string) map[string]any {
+	repo := m.fixtureAlerts[fullName]
+	nodes := []gqlAlert{}
+	if cursor == "" {
+		nodes = repo.Alerts
+	}
+	return map[string]any{
+		"hasVulnerabilityAlertsEnabled": !repo.Disabled,
+		"vulnerabilityAlerts": map[string]any{
+			"nodes":    nodes,
+			"pageInfo": map[string]any{"hasNextPage": false, "endCursor": ""},
+		},
+	}
+}
+
+// fixtureAlerts are the open Dependabot alerts per repo: repo-a has one
+// critical, one high and one moderate alert, repo-b has alerts disabled.
+func fixtureAlerts(now time.Time) map[string]gqlAlertRepo {
+	return map[string]gqlAlertRepo{
+		e2eOrg + "/repo-a": {Alerts: []gqlAlert{
+			newGQLAlert(now.Add(-30*24*time.Hour), "CRITICAL", "NPM", "RUNTIME"),
+			newGQLAlert(now.Add(-10*24*time.Hour), "HIGH", "GO", "DEVELOPMENT"),
+			newGQLAlert(now.Add(-2*24*time.Hour), "MODERATE", "MAVEN", "RUNTIME"),
+		}},
+		e2eOrg + "/repo-b": {Disabled: true},
 	}
 }
 
