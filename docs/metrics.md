@@ -16,6 +16,9 @@ All metric names and attributes are defined in the OTel registry at [`registry/`
 | `github.pr.review_status`                   | Gauge         | Open PR count by review decision state               |
 | `github.pr.open.by_age`                     | Gauge         | Open PR count by age bucket, state and label         |
 | `github.pr.checks`                          | Gauge         | Open PR count by checks state and mergeability       |
+| `github.dependabot.alert.count`             | Gauge         | Open Dependabot alerts by severity, ecosystem, scope |
+| `github.dependabot.alert.age`               | Gauge         | Age in seconds of the oldest open alert per severity |
+| `github.dependabot.alerts.enabled`          | Gauge         | 1 if the repo has Dependabot alerts on and readable  |
 | `github.issue.count`                        | UpDownCounter | Issue count by repo, state, and label                |
 | `github.issue.age`                          | Gauge         | Age in seconds of the oldest open issue per repo     |
 | `renovate.dashboard.queue`                  | Gauge         | Renovate dashboard PRs by queue state                |
@@ -109,6 +112,40 @@ The setting needs more of GitHub than the rest: the rollup needs read access to 
 | `github.pr.checks`      | 5 × 3 × 2 × (N + 1) | 630    |
 
 Only combinations that occur are exported, so a repo has at most one series per open PR and label of each state, and none without open PRs. The 2,000 sets are counted across all targets of the process: on a large org, where the worst cases add up, past it the by-bucket and by-checks panels undercount without an error, and `github.pr.count` is not affected. `github.pr.open.by_age` is always on, with no setting to turn it off, so this applies from the upgrade that adds it, with no config change: an org whose open PRs, states and labels add up to more than 2,000 combinations across its repos undercounts on the by-age panels without an error. Watch the active series of your backend after upgrading and after enabling `collection.pr_checks`.
+
+## Dependabot alerts
+
+`collection.dependabot_alerts: true` (top level for every target, or per target under `targets[].collection`) records the open Dependabot alerts of every repo of the target. It is off by default; with it off no `github.dependabot.*` metric or attribute exists, the exporter reads no alert and needs no extra permission (see [GitHub permissions](github-permissions.md)).
+
+| Metric                             | Series                                                                                                                                       |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `github.dependabot.alert.count`    | One per repo, `github.dependabot.alert.severity`, `github.dependabot.alert.ecosystem` and `github.dependabot.alert.scope` with an open alert |
+| `github.dependabot.alert.age`      | One per repo and severity with an open alert: seconds since the oldest of them was created                                                   |
+| `github.dependabot.alerts.enabled` | One per repo collected: 1 when alerts are enabled and the credential can read them, 0 otherwise                                              |
+
+- `github.dependabot.alert.severity`: `critical`, `high`, `medium`, `low`. GitHub's GraphQL API calls medium `MODERATE`. An alert GitHub reports as `UNKNOWN`, or with no severity, is counted as `low`, so that the counts add up to the Security tab's open alerts without raising `critical` or `high`.
+- `github.dependabot.alert.ecosystem`: `actions`, `composer`, `erlang`, `go`, `maven`, `npm`, `nuget`, `pip`, `pub`, `rubygems`, `rust`, `swift`, the ecosystems of GitHub's GraphQL schema, and `other` for any value it adds later.
+- `github.dependabot.alert.scope`: `runtime` or `development`, the dependency's scope. An alert with no scope is `runtime`, so that it is never hidden as a development-only alert.
+
+```promql
+sum by ("github.dependabot.alert.severity") (last_over_time({"github.dependabot.alert.count", "github.dependabot.alert.scope"="runtime"}[10m]))
+```
+
+**Repos without readable alerts.** A repo with Dependabot alerts disabled, or one that GitHub refuses to the credential, exports `github.dependabot.alerts.enabled` 0, no count and no age, and does not fail the cycle. Without the gauge such a repo would look like a clean one. The exporter logs a refused read once per repo and cycle at warn level, with the repo and GitHub's error, and a disabled repo at debug level. Any other error on a repo fails that repo only, as for the other collectors: it exports no `github.dependabot.*` series that cycle and counts in `github_exporter.api.errors`.
+
+**Series that drop out.** Each cycle replaces the previous one, as for `github.pr.open.by_age` and `github.pr.checks`: a combination with no open alert has no point, so the series stops being reported the cycle after its last alert is fixed or dismissed, and a missing series means 0. A repo with no open alert has only its `github.dependabot.alerts.enabled` series. Use `last_over_time(...[10m])` as in the other examples, so a series is read until the backend marks it stale.
+
+**Cardinality.** A repo has at most 4 × E × 2 `github.dependabot.alert.count` series for the E ecosystems of its open alerts, at most 4 `github.dependabot.alert.age` series and one `github.dependabot.alerts.enabled` series, and the last exists for every repo, with or without alerts. The OpenTelemetry SDK allows 2,000 attribute sets per instrument, counted across all targets of the process, past which every new set goes to one `otel.metric.overflow="true"` series with no target, org, repo, severity or ecosystem, and the panels undercount without an error.
+
+| Metric                             | Worst case per repo | Org of 68 repos with alerts, 399 repos in all (measured) |
+| ---------------------------------- | ------------------- | -------------------------------------------------------- |
+| `github.dependabot.alert.count`    | 4 × E × 2           | 280 (bound 1,088: E = 2 at most in any repo)             |
+| `github.dependabot.alert.age`      | 4                   | 205 (bound 272)                                          |
+| `github.dependabot.alerts.enabled` | 1                   | 399                                                      |
+
+The measurement is the `zextras` org's 3,097 open alerts: 136 critical, 1,198 high, 1,383 medium and 380 low, in six ecosystems with at most two in a repo. The count gauge passes 2,000 sets only when more than 250 / E repos each have open alerts in every severity and scope of E ecosystems: more than 125 repos for E = 2, more than 62 for E = 4. `github.dependabot.alerts.enabled` passes it at 2,000 repos collected by all targets together. Watch the active series of your backend after enabling the setting.
+
+The exporter reads the alerts through the same batched GraphQL query as the issue counts, `graphql_batch_size` repos per request, and a repo with more than 100 open alerts continues on its own with 100 per request (see [Collection](collection.md)).
 
 ## Metric naming
 
