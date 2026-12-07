@@ -1,6 +1,7 @@
 {#-
   Macros shared by the generated Grafana dashboards (dashboard.json.j2,
-  renovate.json.j2, prs.json.j2 and exporter.json.j2), imported with {% import "_macros.j2" as m %}. An import
+  renovate.json.j2, prs.json.j2, dependabot.json.j2 and exporter.json.j2),
+  imported with {% import "_macros.j2" as m %}. An import
   does not share the caller's globals, so the registry (ctx) and the
   dashboard's state namespace (st) are passed explicitly:
     st = namespace(x=0, y=0, id=1, used=[])
@@ -119,10 +120,11 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
 {{- (out.briefs | join(" ") ~ (" " ~ note if note else "")) | tojson -}}
 {%- endmacro -%}
 
-{#- target(ref, e, legend, instant): a range query; instant=true, for a stat
-    panel, an instant query evaluated at the end of the time range. -#}
-{%- macro target(ref, e, legend, instant=false) -%}
-{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "{{ e }}", {% if instant %}"instant": true, {% endif %}"legendFormat": {{ legend | tojson }}, "range": {{ "false" if instant else "true" }}, "refId": "{{ ref }}" }
+{#- target(ref, e, legend, instant, table): a range query; instant=true, for a
+    stat or table panel, an instant query evaluated at the end of the time
+    range; table=true asks for the table format, one column per label. -#}
+{%- macro target(ref, e, legend, instant=false, table=false) -%}
+{ "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "{{ e }}", {% if table %}"format": "table", {% endif %}{% if instant %}"instant": true, {% endif %}"legendFormat": {{ legend | tojson }}, "range": {{ "false" if instant else "true" }}, "refId": "{{ ref }}" }
 {%- endmacro -%}
 
 {#- row(st, title): a full-width row; starts a new grid line. -#}
@@ -133,21 +135,28 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
 {%- set st.id = st.id + 1 -%}
 {%- endmacro -%}
 
-{#- panel(st, title, description, unit, type, w): a panel; caller() renders the
-    targets. type="timeseries" (default) is 12 wide and 8 high; type="stat" is
-    w wide (default 4) and 4 high, shows the last value of an instant target
-    (see target) and, unit "short", no decimals. A panel that does not fill the
-    line is followed by the next one on it; end every line of stat panels at
-    the full width (24), or the next row starts 8 grid units down. -#}
-{%- macro panel(st, title, description, unit, type="timeseries", w=0) -%}
+{#- panel(st, title, description, unit, type, w, overrides, transformations):
+    a panel; caller() renders the targets. type="timeseries" (default) is 12
+    wide and 8 high; type="stat" is w wide (default 4) and 4 high, shows the
+    last value of an instant target (see target) and, unit "short", no
+    decimals. A panel that does not fill the line is followed by the next one
+    on it; end every line of stat panels at the full width (24), or the next
+    row starts 8 grid units down. type="table" is w wide (default 24) and 10
+    high and shows the table-format instant targets (see target): overrides are
+    Grafana field overrides, transformations the panel's transformations, both
+    rendered as JSON from the lists and dicts passed. -#}
+{%- macro panel(st, title, description, unit, type="timeseries", w=0, overrides=[], transformations=[]) -%}
 {%- set stat = type == "stat" -%}
-{%- set pw = w if w else (4 if stat else 12) -%}
-{%- set ph = 4 if stat else 8 -%}
+{%- set table = type == "table" -%}
+{%- set pw = w if w else (4 if stat else (24 if table else 12)) -%}
+{%- set ph = 4 if stat else (10 if table else 8) -%}
     ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": {{ description }},
 {%- if stat %}
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }, {% if unit == "short" %}"decimals": 0, {% endif %}"unit": "{{ unit }}" }, "overrides": [] },
+{%- elif table %}
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false }, "unit": "{{ unit }}" }, "overrides": {{ overrides | tojson }} },
 {%- else %}
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "{{ unit }}" }, "overrides": [] },
 {%- endif %}
@@ -156,12 +165,17 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
       "interval": "$min_step",
 {%- if stat %}
       "options": { "colorMode": "none", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+{%- elif table %}
+      "options": { "cellHeight": "sm", "footer": { "show": false }, "showHeader": true },
 {%- else %}
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
 {%- endif %}
       "targets": [
         {{ caller() }}
       ],
+{%- if table %}
+      "transformations": {{ transformations | tojson }},
+{%- endif %}
       "title": {{ title | tojson }},
       "type": "{{ type }}"
     }

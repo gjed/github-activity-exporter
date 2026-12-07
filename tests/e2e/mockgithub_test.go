@@ -523,13 +523,15 @@ func (m *mockGitHub) alerts(fullName, cursor string) map[string]any {
 }
 
 // fixtureAlerts are the open Dependabot alerts per repo: repo-a has one
-// critical, one high and one moderate alert, repo-b has alerts disabled.
+// critical, one high, one moderate and one low alert, repo-b has alerts
+// disabled.
 func fixtureAlerts(now time.Time) map[string]gqlAlertRepo {
 	return map[string]gqlAlertRepo{
 		e2eOrg + "/repo-a": {Alerts: []gqlAlert{
 			newGQLAlert(now.Add(-30*24*time.Hour), "CRITICAL", "NPM", "RUNTIME"),
 			newGQLAlert(now.Add(-10*24*time.Hour), "HIGH", "GO", "DEVELOPMENT"),
 			newGQLAlert(now.Add(-2*24*time.Hour), "MODERATE", "MAVEN", "RUNTIME"),
+			newGQLAlert(now.Add(-100*24*time.Hour), "LOW", "PIP", "RUNTIME"),
 		}},
 		e2eOrg + "/repo-b": {Disabled: true},
 	}

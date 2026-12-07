@@ -127,6 +127,9 @@ func promDuration(d time.Duration) string {
 // self-telemetry metric.
 const kpiDashboard = "github-activity.json"
 
+// dependabotDashboard is the Dependabot alerts dashboard.
+const dependabotDashboard = "github-activity-dependabot.json"
+
 // errEmptyResult is checkResult's error for a result with no series.
 var errEmptyResult = errors.New("empty result: 0 series")
 
@@ -596,6 +599,89 @@ func checkSummaryTotals(t *testing.T, promURL string, mock *mockGitHub) {
 			t.Logf("panel %q: total %.2f, mock recorded %v..%v events in %d..%d scans, accept %.2f..%.2f", targets[i].panel, got, c.count(before), c.count(after), before.scans, after.scans, low, high)
 			if got < low || got > high {
 				t.Errorf("total %.2f outside %.2f..%.2f\nexpr: %s", got, low, high, expr)
+			}
+		})
+	}
+}
+
+// alertSeverity is the github.dependabot.alert.severity the exporter records
+// for a severity of the GraphQL API, which calls medium MODERATE.
+func alertSeverity(graphQL string) string {
+	switch graphQL {
+	case "CRITICAL":
+		return "critical"
+	case "HIGH":
+		return "high"
+	case "MODERATE":
+		return "medium"
+	default:
+		return "low"
+	}
+}
+
+// expectedAlertStats are the values of the Dependabot dashboard's Summary
+// stats, by panel title, for the open alerts of the mock's repos: a repo with
+// alerts disabled has none and counts under the disabled stat.
+func expectedAlertStats(repos map[string]gqlAlertRepo) map[string]float64 {
+	want := map[string]float64{"Repos with a critical alert": 0, "Repos with alerts disabled": 0}
+	for _, sev := range []string{"critical", "high", "medium", "low"} {
+		want["Open "+sev+" alerts"] = 0
+	}
+	for _, repo := range repos {
+		if repo.Disabled {
+			want["Repos with alerts disabled"]++
+			continue
+		}
+		critical := false
+		for _, a := range repo.Alerts {
+			sev := alertSeverity(a.SecurityVulnerability.Severity)
+			want["Open "+sev+" alerts"]++
+			critical = critical || sev == "critical"
+		}
+		if critical {
+			want["Repos with a critical alert"]++
+		}
+	}
+	return want
+}
+
+// checkDependabotSummary runs the stats of the Dependabot dashboard's Summary
+// row as the instant queries Grafana sends and compares each with the alerts
+// the mock serves: the open alerts of each severity, the repos with a critical
+// alert and the repos with alerts disabled. The values do not change while the
+// exporter runs, so the comparison is exact.
+func checkDependabotSummary(t *testing.T, promURL string, mock *mockGitHub) {
+	t.Helper()
+	d, vars := loadDashboard(t, dependabotDashboard)
+	for _, v := range d.Templating.List {
+		if v.Type == "query" {
+			if err := resolveVariable(promURL, v, vars); err != nil {
+				t.Fatalf("variable %q: %v", v.Name, err)
+			}
+		}
+	}
+	window, err := rateInterval(vars["min_step"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	vars["__rate_interval"] = promDuration(window)
+
+	targets := collectTargets(d.Panels)
+	want := expectedAlertStats(mock.fixtureAlerts)
+	for title, wantValue := range want {
+		t.Run(title, func(t *testing.T) {
+			i := slices.IndexFunc(targets, func(pt panelTarget) bool { return pt.stat && pt.panel == title })
+			if i < 0 {
+				t.Fatalf("no stat panel %q", title)
+			}
+			expr, err := expandVars(targets[i].expr, vars)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := instantValue(t, promURL, expr)
+			t.Logf("panel %q: %v, want %v", title, got, wantValue)
+			if got != wantValue {
+				t.Errorf("panel %q: %v, want %v\nexpr: %s", title, got, wantValue, expr)
 			}
 		})
 	}

@@ -1,0 +1,96 @@
+{#-
+  Dependabot dashboard (dashboards/github-activity-dependabot.json): the open
+  Dependabot alerts of each repo, the github.dependabot.* metrics. Macros:
+  _macros.j2.
+
+  The metrics exist only for a target with collection.dependabot_alerts. A
+  combination with no open alert has no series, so every count stat and the
+  table's counts are filled with 0 from github.dependabot.alerts.enabled, which
+  a target records for every repo it collects: 0 where the collector is on, no
+  data where it is off.
+
+  The scope variable filters every github.dependabot.alert.count query except
+  the breakdown by scope. github.dependabot.alert.age has no scope attribute,
+  so the table's age column ignores it.
+-#}
+{%- import "_macros.j2" as m -%}
+{%- set st = namespace(x=0, y=0, id=1, used=[]) -%}
+{%- set count = "github.dependabot.alert.count" -%}
+{%- set age = "github.dependabot.alert.age" -%}
+{%- set enabled = "github.dependabot.alerts.enabled" -%}
+{%- set repo = ["github.org", "github.repo"] -%}
+{%- set severity = "github.dependabot.alert.severity" -%}
+{%- set scope = [["github.dependabot.alert.scope", "=~", "$scope"]] -%}
+{%- set critical = [[severity, "=", "critical"]] -%}
+{%- set last_note = "Value at the end of the selected time range, summed over the selected targets and repos." -%}
+{%- set scope_note = "Honours the scope variable." -%}
+{%- set age_note = "github.dependabot.alert.age has no scope attribute: the scope variable does not filter it." -%}
+{#- A count of nothing is 0 while the selected targets record alerts.enabled,
+    and no data while they do not (collection off). -#}
+{%- set zero = " or (" ~ m.expr(ctx, st, enabled, "sum", offset=" * 0") ~ ")" -%}
+{%- set disabled_repos = m.expr(ctx, st, enabled, "max", by=repo) -%}
+{{ m.head() }}
+{{ m.row(st, "Summary") }}
+{% for sev in ["critical", "high", "medium", "low"] %}
+{% call m.panel(st, "Open " ~ sev ~ " alerts", m.brief(ctx, count, last_note ~ " " ~ scope_note), "short", type="stat", w=3) %}
+{{- m.target("A", m.expr(ctx, st, count, "sum", matchers=[[severity, "=", sev]] + scope) ~ zero, sev, instant=true) -}}
+{% endcall %}
+{% endfor %}
+{% call m.panel(st, "Repos with a critical alert", m.brief(ctx, count, "Repos with at least one open critical alert, at the end of the selected time range. " ~ scope_note), "short", type="stat", w=6) %}
+{{- m.target("A", "count(" ~ m.expr(ctx, st, count, "sum", by=repo, matchers=critical + scope) ~ ")" ~ zero, "repos", instant=true) -}}
+{% endcall %}
+{#- 0 is an off flag, not a count of alerts: the exporter cannot tell alerts
+    turned off on the repo from a credential that cannot read them. -#}
+{% call m.panel(st, "Repos with alerts disabled", m.brief(ctx, enabled, "A 0 means Dependabot alerts are disabled on the repo, or the credential cannot read them: the exporter does not tell the two apart. Counted at the end of the selected time range."), "short", type="stat", w=6) %}
+{{- m.target("A", "count(" ~ disabled_repos ~ " == 0) or (count(" ~ disabled_repos ~ ") * 0)", "repos", instant=true) -}}
+{% endcall %}
+{{ m.row(st, "Repos by critical and high alerts") }}
+{#- One instant query per column, merged by org and repo. Counts are filled
+    with 0 from the repo's alerts of any severity, so a repo with only lower
+    severities shows 0 and sorts below one with an alert; the age has no fill:
+    an empty cell is a repo with no open critical alert. -#}
+{%- set every_alert = m.expr(ctx, st, count, "sum", by=repo, matchers=scope, offset=" * 0") -%}
+{%- set alerts_url = 'https://${github_host}/${__data.fields["github.org"]}/${__data.fields["github.repo"]}/security/dependabot' -%}
+{%- set table_overrides = [
+  { "matcher": { "id": "byName", "options": "github.repo" }, "properties": [
+    { "id": "links", "value": [{ "title": "Dependabot alerts", "url": alerts_url, "targetBlank": true }] }
+  ] },
+  { "matcher": { "id": "byName", "options": "Oldest critical" }, "properties": [
+    { "id": "unit", "value": "s" },
+    { "id": "noValue", "value": "none" }
+  ] }
+] -%}
+{%- set table_transformations = [
+  { "id": "merge", "options": {} },
+  { "id": "organize", "options": {
+    "excludeByName": { "Time": true },
+    "indexByName": { "github.org": 0, "github.repo": 1, "Value #A": 2, "Value #B": 3, "Value #C": 4 },
+    "renameByName": { "Value #A": "Critical", "Value #B": "High", "Value #C": "Oldest critical" }
+  } },
+  { "id": "sortBy", "options": { "fields": {}, "sort": [{ "field": "Critical", "desc": true }, { "field": "High", "desc": true }] } }
+] -%}
+{% call m.panel(st, "Repos ranked by critical, then high alerts", m.brief(ctx, [count, age], "Critical and high honour the scope variable; the age of the oldest critical alert does not. " ~ age_note ~ " Repo links to its Dependabot alerts on the host in the github_host variable. A repo with no open alert, or with alerts disabled, has no row."), "short", type="table", overrides=table_overrides, transformations=table_transformations) %}
+{{- m.target("A", m.expr(ctx, st, count, "sum", by=repo, matchers=critical + scope) ~ " or " ~ every_alert, "", instant=true, table=true) }},
+        {{ m.target("B", m.expr(ctx, st, count, "sum", by=repo, matchers=[[severity, "=", "high"]] + scope) ~ " or " ~ every_alert, "", instant=true, table=true) }},
+        {{ m.target("C", m.expr(ctx, st, age, "max", by=repo, matchers=critical), "", instant=true, table=true) -}}
+{% endcall %}
+{{ m.row(st, "Open alerts over time") }}
+{% call m.panel(st, "Open alerts by severity", m.brief(ctx, count, scope_note), "short") %}
+{{- m.target("A", m.expr(ctx, st, count, "sum", by=[severity], matchers=scope), "{{github.dependabot.alert.severity}}") -}}
+{% endcall %}
+{% call m.panel(st, "Open alerts by ecosystem", m.brief(ctx, count, scope_note), "short") %}
+{{- m.target("A", m.expr(ctx, st, count, "sum", by=["github.dependabot.alert.ecosystem"], matchers=scope), "{{github.dependabot.alert.ecosystem}}") -}}
+{% endcall %}
+{#- The split the scope variable chooses from: not filtered by it. -#}
+{% call m.panel(st, "Open alerts by scope", m.brief(ctx, count, "Not filtered by the scope variable: it shows the split runtime against development."), "short") %}
+{{- m.target("A", m.expr(ctx, st, count, "sum", by=["github.dependabot.alert.scope"]), "{{github.dependabot.alert.scope}}") -}}
+{% endcall %}
+{#- Scope: the Dependabot data only. -#}
+{%- for name in st.used -%}
+{%- if not name is startingwith("github.dependabot.") %}{{ dashboard_metric_out_of_scope(name) }}{% endif -%}
+{%- endfor %}
+{% call m.tail("GitHub Activity Dependabot", "github-activity-dependabot", ["github", "generated"]) -%}
+{{ m.github_variables(ctx, st) }},
+{{ m.variable("scope", "github.dependabot.alert.scope", '{job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"=~"$repo", "github.dependabot.alert.scope"!=""}', "github.dependabot.alert.scope") }},
+{{ m.textbox("github_host", "GitHub host", "github.com", "Host of the repo links: the web host of the GitHub Enterprise Server of the target, github.com for GitHub.") -}}
+{% endcall %}

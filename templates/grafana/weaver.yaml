@@ -21,3 +21,7 @@ templates:
     filter: '.refinements.metrics | map(select(.annotations.prometheus))'
     application_mode: single
     file_name: github-activity-prs.json
+  - template: dependabot.json.j2
+    filter: '.refinements.metrics | map(select(.annotations.prometheus))'
+    application_mode: single
+    file_name: github-activity-dependabot.json
