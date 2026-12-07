@@ -640,6 +640,56 @@ func TestLoad(t *testing.T) {
 			errContains: "collection.pr_checks",
 		},
 		{
+			name: "collection.dependabot_alerts defaults to false",
+			file: "testdata/pat_token.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if cfg.Targets[0].DependabotAlerts() {
+					t.Error("DependabotAlerts() = true, want false")
+				}
+			},
+		},
+		{
+			name: "collection.dependabot_alerts global default and target override",
+			file: "testdata/dependabot_alerts.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				want := map[string]bool{"inherits": true, "override": false}
+				for _, tg := range cfg.Targets {
+					if got := tg.DependabotAlerts(); got != want[tg.Name] {
+						t.Errorf("target %q: DependabotAlerts() = %v, want %v", tg.Name, got, want[tg.Name])
+					}
+					if tg.PRChecks() {
+						t.Errorf("target %q: PRChecks() = true, want false", tg.Name)
+					}
+				}
+			},
+		},
+		{
+			name:    "collection.dependabot_alerts from env",
+			file:    "testdata/pat_token.yaml",
+			envVars: map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_DEPENDABOT_ALERTS": "true"},
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if !cfg.Targets[0].DependabotAlerts() {
+					t.Error("DependabotAlerts() = false, want true")
+				}
+			},
+		},
+		{
+			name:        "collection.dependabot_alerts non-boolean is error",
+			file:        "testdata/dependabot_alerts_bad.yaml",
+			wantErr:     true,
+			errContains: "dependabot_alerts",
+		},
+		{
+			name:        "top-level collection.dependabot_alerts non-boolean in env is error",
+			file:        "testdata/pat_token.yaml",
+			envVars:     map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_DEPENDABOT_ALERTS": "maybe"},
+			wantErr:     true,
+			errContains: "collection.dependabot_alerts",
+		},
+		{
 			name: "telemetry defaults",
 			file: "testdata/pat_token.yaml",
 			check: func(t *testing.T, cfg *config.Config) {

@@ -121,6 +121,9 @@ type Collection struct {
 	PRMergedBy bool `mapstructure:"pr_merged_by"`
 	// PRChecks is the default of TargetCollection.PRChecks. Defaults to false.
 	PRChecks bool `mapstructure:"pr_checks"`
+	// DependabotAlerts is the default of TargetCollection.DependabotAlerts.
+	// Defaults to false.
+	DependabotAlerts bool `mapstructure:"dependabot_alerts"`
 }
 
 // TargetCollection holds the collection settings of one target.
@@ -142,6 +145,10 @@ type TargetCollection struct {
 	// mergeability for the github.pr.checks gauge. nil in the file; Load
 	// sets it to the top-level collection.pr_checks.
 	PRChecks *bool `mapstructure:"pr_checks"`
+	// DependabotAlerts makes the target read each repo's open Dependabot
+	// alerts for the github.dependabot.* gauges. nil in the file; Load sets
+	// it to the top-level collection.dependabot_alerts.
+	DependabotAlerts *bool `mapstructure:"dependabot_alerts"`
 }
 
 // DefaultConcurrency is the collection concurrency when neither the top
@@ -208,6 +215,12 @@ func (t Target) PRMergedBy() bool {
 // PRChecks returns Collection.PRChecks, or false when unset. Load always sets it.
 func (t Target) PRChecks() bool {
 	return t.Collection.PRChecks != nil && *t.Collection.PRChecks
+}
+
+// DependabotAlerts returns Collection.DependabotAlerts, or false when unset.
+// Load always sets it.
+func (t Target) DependabotAlerts() bool {
+	return t.Collection.DependabotAlerts != nil && *t.Collection.DependabotAlerts
 }
 
 // BatchSize returns GraphQLBatchSize, or DefaultGraphQLBatchSize when unset.
@@ -312,6 +325,7 @@ func Load(path string) (*Config, error) {
 	v.SetDefault("collection.pr_author", false)
 	v.SetDefault("collection.pr_merged_by", false)
 	v.SetDefault("collection.pr_checks", false)
+	v.SetDefault("collection.dependabot_alerts", false)
 	v.SetDefault("export.interval", "60s")
 	v.SetDefault("export.otlp.protocol", "http")
 	v.SetDefault("export.prometheus.listen_address", ":9090")
@@ -378,6 +392,10 @@ func Load(path string) (*Config, error) {
 		if cfg.Targets[i].Collection.PRChecks == nil {
 			b := cfg.Collection.PRChecks
 			cfg.Targets[i].Collection.PRChecks = &b
+		}
+		if cfg.Targets[i].Collection.DependabotAlerts == nil {
+			b := cfg.Collection.DependabotAlerts
+			cfg.Targets[i].Collection.DependabotAlerts = &b
 		}
 	}
 
