@@ -491,7 +491,7 @@ func newMeterProvider(ctx context.Context, s Settings) (*sdkmetric.MeterProvider
 // target_info at the oldest timestamp, behind the previous push's, and
 // rejects it as out of order. A runtime/metrics read of one histogram is cheap.
 func newRuntimeProducer() *runtime.Producer {
-	return runtime.NewProducer(runtime.WithMinimumReadMemStatsInterval(time.Nanosecond).(runtime.ProducerOption))
+	return runtime.NewProducer(runtime.WithMinimumRefreshInterval(time.Nanosecond))
 }
 
 // readerProducer exposes a manual reader's metrics as a Producer.
