@@ -1,5 +1,7 @@
-# All PR and issue activity of an org, authenticated as a GitHub App, with the
-# Prometheus bridge, a ServiceMonitor and the Grafana dashboards.
+# All PR and issue activity of an org and its open Dependabot alerts,
+# authenticated as a GitHub App, with the Prometheus bridge, a ServiceMonitor
+# and the Grafana dashboards. The Dependabot alerts need the App's Dependabot
+# alerts permission (read), see docs/github-permissions.md.
 #
 #   kubectl create secret generic github-activity-exporter \
 #     --from-file=app-key.pem=./my-app.private-key.pem \
@@ -24,6 +26,8 @@ config:
           private_key_path: /etc/github-activity-exporter/secrets/app-key.pem
       orgs:
         - org: my-org
+      collection:
+        dependabot_alerts: true
 
 secret:
   existingSecret: github-activity-exporter
@@ -49,3 +53,8 @@ dashboard:
     enabled: true
   exporter:
     enabled: true
+  dependabot:
+    enabled: true
+    # Host of the links to a repo's Dependabot alerts, for a GitHub Enterprise
+    # Server target. Empty keeps github.com.
+    # githubHost: github.example.com

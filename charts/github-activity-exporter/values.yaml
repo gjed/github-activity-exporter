@@ -123,6 +123,22 @@ dashboard:
     annotations: {}
     # Overrides dashboard.namespace for this dashboard. Empty means dashboard.namespace.
     namespace: ""
+  # Open Dependabot alerts by severity, ecosystem and scope, and the repos
+  # ranked by critical and high alerts: dashboards/github-activity-dependabot.json.
+  # Its panels need config.collection.dependabot_alerts (or a target's
+  # collection.dependabot_alerts).
+  dependabot:
+    enabled: false
+    # Default of the dashboard's github_host variable, the host of its links to a
+    # repo's Dependabot alerts: the web host of the GitHub Enterprise Server of
+    # the targets, e.g. github.example.com. Empty keeps the generated default
+    # (github.com).
+    githubHost: ""
+    labels:
+      grafana_dashboard: "1"
+    annotations: {}
+    # Overrides dashboard.namespace for this dashboard. Empty means dashboard.namespace.
+    namespace: ""
 
 podAnnotations: {}
 podLabels: {}

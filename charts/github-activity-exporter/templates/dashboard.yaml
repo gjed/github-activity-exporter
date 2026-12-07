@@ -3,7 +3,7 @@
 {{- fail (printf "dashboard.%s was renamed to %s" $old $new) }}
 {{- end }}
 {{- end }}
-{{- range $key, $d := dict "kpi" (dict "file" "github-activity.json" "suffix" "dashboard") "exporter" (dict "file" "github-activity-exporter.json" "suffix" "exporter-dashboard") "renovate" (dict "file" "github-activity-renovate.json" "suffix" "renovate-dashboard") "prs" (dict "file" "github-activity-prs.json" "suffix" "prs-dashboard") }}
+{{- range $key, $d := dict "kpi" (dict "file" "github-activity.json" "suffix" "dashboard") "exporter" (dict "file" "github-activity-exporter.json" "suffix" "exporter-dashboard") "renovate" (dict "file" "github-activity-renovate.json" "suffix" "renovate-dashboard") "prs" (dict "file" "github-activity-prs.json" "suffix" "prs-dashboard") "dependabot" (dict "file" "github-activity-dependabot.json" "suffix" "dependabot-dashboard") }}
 {{- $values := get $.Values.dashboard $key }}
 {{- if $values.enabled }}
 {{- $path := printf "dashboards/%s" $d.file }}
@@ -13,7 +13,13 @@
 {{- end }}
 {{- $minStep := toString (default "" $.Values.dashboard.minStep) }}
 {{- $bot := toString (default "" $values.bot) }}
-{{- if or $minStep $bot }}
+{{- $githubHost := toString (default "" $values.githubHost) }}
+{{- if $githubHost }}
+{{- if not (regexMatch "^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]+)?$" $githubHost) }}
+{{- fail (printf "dashboard.%s.githubHost %q is not a host name such as github.example.com" $key $githubHost) }}
+{{- end }}
+{{- end }}
+{{- if or $minStep $bot $githubHost }}
 {{- if $minStep }}
 {{- if not (regexMatch "^[0-9]+(ms|[smhdwMy])$" $minStep) }}
 {{- fail (printf "dashboard.minStep %q is not a Grafana interval such as 30m" $minStep) }}
@@ -25,6 +31,9 @@
 {{- end }}
 {{- with $bot }}
 {{- include "github-activity-exporter.setVariable" (dict "dashboard" $parsed "path" $path "name" "bot" "value" .) }}
+{{- end }}
+{{- with $githubHost }}
+{{- include "github-activity-exporter.setVariable" (dict "dashboard" $parsed "path" $path "name" "github_host" "value" .) }}
 {{- end }}
 {{- $dashboard = toJson $parsed }}
 {{- end }}
