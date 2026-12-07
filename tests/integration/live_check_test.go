@@ -44,8 +44,7 @@ import (
 var weaverImage = "otel/weaver:v" + makefileWeaverVersion()
 
 func makefileWeaverVersion() string {
-	_, thisFile, _, _ := runtime.Caller(0)
-	makefile, err := os.ReadFile(filepath.Join(filepath.Dir(thisFile), "..", "..", "Makefile"))
+	makefile, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
 	if err != nil {
 		panic(fmt.Sprintf("read Makefile for WEAVER_VERSION: %v", err))
 	}
