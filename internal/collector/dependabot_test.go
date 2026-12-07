@@ -463,3 +463,31 @@ func (c *trackedAlertClient) QueryRaw(ctx context.Context, query string, vars ma
 	c.batches.Add(1)
 	return c.FixtureAlertClient.QueryRaw(ctx, query, vars)
 }
+
+// A GraphQL error with no path on a page after the first fails the repo with
+// GitHub's own error, not a made-up resource limit.
+func TestDependabotCollector_PathlessErrorKeepsGitHubMessage(t *testing.T) {
+	now := time.Now()
+	alerts := make([]collector.ExportedAlert, 150)
+	for i := range alerts {
+		alerts[i] = collector.ExportedAlert{Severity: "HIGH", Ecosystem: "NPM", Scope: "RUNTIME", CreatedAt: now}
+	}
+	client := &collector.FixtureAlertClient{
+		Repos:                 map[string]collector.FixtureAlertRepo{"big": {Alerts: alerts}},
+		PathlessErrorAtCursor: "c100",
+	}
+	run := collectAlerts(t, client, alertRepos("big"))
+
+	if got := run.coll.FailedRepos(); len(got) != 1 || got[0] != "org/big" {
+		t.Fatalf("FailedRepos = %v, want [org/big]", got)
+	}
+	var msg string
+	for _, r := range run.logs() {
+		if strings.Contains(r.msg, "collection failed") {
+			msg = r.attrs["err"]
+		}
+	}
+	if !strings.Contains(msg, "Something went wrong while executing your query") || strings.Contains(msg, "RESOURCE_LIMITS_EXCEEDED") {
+		t.Errorf("failure logged as %q, want GitHub's message", msg)
+	}
+}

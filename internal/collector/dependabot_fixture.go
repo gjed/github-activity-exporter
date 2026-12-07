@@ -62,6 +62,10 @@ type FixtureAlertClient struct {
 	// BatchResourceLimits names repos that exceed the query's resource limits
 	// when read in a batch of more than one repo.
 	BatchResourceLimits map[string]bool
+	// PathlessErrorAtCursor, when set, answers the query for that $cursor
+	// with a GraphQL error that has no path and no data, as GitHub does for a
+	// timeout.
+	PathlessErrorAtCursor string
 	// Err, when set, fails every request as a whole.
 	Err error
 
@@ -92,6 +96,10 @@ func (f *FixtureAlertClient) QueryRaw(_ context.Context, query string, vars map[
 	}
 
 	resp := &ghclient.RawResponse{Data: map[string]json.RawMessage{}}
+	if f.PathlessErrorAtCursor != "" && cursor == f.PathlessErrorAtCursor {
+		resp.Errors = append(resp.Errors, ghclient.GraphQLError{Message: "Something went wrong while executing your query. This may be the result of a timeout"})
+		return resp, nil
+	}
 	for i, name := range names {
 		alias := "r" + strconv.Itoa(i)
 		repo, ok := f.Repos[name]

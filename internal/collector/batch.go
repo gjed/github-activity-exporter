@@ -100,8 +100,9 @@ type batchOutcome struct {
 	// retry marks repos to collect with the per-repo query: a resource limit
 	// on the repo, no data for it, or a failure of the whole request.
 	retry []bool
-	// reqErr is the error of a request that failed as a whole, which marks
-	// every repo retry; nil otherwise.
+	// reqErr is the error that made the whole request unusable (a failed
+	// request, or a GraphQL error with no repo alias), which marks every repo
+	// retry; nil otherwise.
 	reqErr error
 }
 
@@ -152,6 +153,7 @@ func runRepoBatch(ctx context.Context, gql RawGraphQLClient, q repoBatchQuery, r
 		i, ok := aliasIndex(e.Path, len(repos))
 		if !ok {
 			// Not attributable to one repo: the whole response is suspect.
+			out.reqErr = e
 			return retryAll()
 		}
 		switch {
