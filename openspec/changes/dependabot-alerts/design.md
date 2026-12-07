@@ -1,0 +1,44 @@
+# Design: open Dependabot alerts per repo
+
+## Context
+
+The issue and Dependency Dashboard collectors read one aliased GraphQL query per `graphql_batch_size` repos (`runRepoBatch`), fall back to one typed query per repo when GitHub reports a resource limit or returns no data for a repo, and page a repo's connection on its own when it has more than one page. Both run on the target's shared `Limiter` and record a `github_exporter.batch` span per batch. `PermissionCheck.requirements()` lists what each collector needs and the startup check probes it.
+
+## Decisions
+
+- **Source: GraphQL `Repository.vulnerabilityAlerts(states: OPEN)` through the batched query, not REST `GET /orgs/{org}/dependabot/alerts`.** The REST list is cheaper on paper (3,040 alerts at 100 per page are 31 requests), but it needs an org owner or security manager credential, does not exist for a user account, and cannot be scoped to the `repos:` list of a target. The GraphQL field works for every target shape the exporter supports, with the credential kinds it already checks (an App installation with Dependabot alerts read, a fine-grained PAT, a classic PAT), reuses the batching, limiter, spans and fallbacks of the other collectors, and is billed in the same GraphQL pool, not the REST one. It does not save requests: the exporter cannot know which repos have alerts, so it asks every repo. Measured against the `zextras` org (399 repos, 68 with open alerts, 3,097 alerts at the time): 399 repos in batches of 20 are 20 requests, plus one request per further page of the 4 repos above 100 alerts (886 alerts in the largest), 12 in all, 32 requests per cycle against 31 for the REST list. The REST list returns 3,097 alert objects with the advisory text, references and users the exporter does not use; the GraphQL selection reads 4 scalar fields per alert.
+
+- **Selection per repo**: `hasVulnerabilityAlertsEnabled` and `vulnerabilityAlerts(first: 100, states: OPEN, after: $cursor) { nodes { createdAt dependencyScope securityVulnerability { severity package { ecosystem } } } pageInfo { hasNextPage endCursor } }`. It has no severity filter, so the alerts are listed and counted by the exporter; `totalCount` alone cannot give the breakdown. A repo with `hasNextPage` continues with per-repo queries from the next cursor, as `IssueCollector` does for labels. The field names and enums were checked against the live schema and against `gjed/okf-operator` (3 open alerts) and `zextras` (3,097 open alerts read in full, paged).
+
+- **Three gauges, not one.** `github.dependabot.alert.count` is the number of open alerts, `github.dependabot.alert.age` the age of the oldest per repo and severity (how long criticals sit open), and `github.dependabot.alerts.enabled` says whether the repo has alerts at all, so that a repo with alerts off does not read as a repo with none. All three are gauges, so the exporter reports the full current state each cycle, as `github.pr.open.by_age` and `github.pr.checks` do; none is an accumulating counter.
+
+- **Value mappings, closed enums.**
+
+  - Severity: `CRITICAL`, `HIGH`, `MODERATE`, `LOW` map to `critical`, `high`, `medium`, `low` (GitHub's GraphQL calls medium `MODERATE`; REST and the Security tab call it medium). `UNKNOWN`, a missing `securityVulnerability` and any value GitHub adds later map to `low`, the lowest bucket, so an alert never inflates `critical` or `high` and is still counted, so that the sum of the counts equals the open alerts of the Security tab.
+  - Ecosystem: `ACTIONS`, `COMPOSER`, `ERLANG`, `GO`, `MAVEN`, `NPM`, `NUGET`, `PIP`, `PUB`, `RUBYGEMS`, `RUST` and `SWIFT` (every `SecurityAdvisoryEcosystem` value of the live schema) map to their lowercase name; any other value or a missing package maps to `other`. A new GitHub ecosystem is reported as `other` until the registry lists it, with no unbounded label value.
+  - Scope: `RUNTIME` and `DEVELOPMENT` map to `runtime` and `development`. A null scope (GitHub does not know it) maps to `runtime`, the conservative reading: an alert is never hidden as a development-only one.
+
+- **No fitting attribute in the imported semantic conventions.** The only security group of semantic conventions v1.41.1 is `security_rule.*`, which describes the rule of a detection product that generated an event, not a vulnerable dependency, so severity, ecosystem and scope are declared in `github.dependabot.alert.*`, next to the other GitHub attributes, with `github.org`, `github.repo` and `exporter.target` shared with the other metrics.
+
+- **Failure isolation per repo.** A repo does not fail on a missing permission or disabled alerts: it reports `github.dependabot.alerts.enabled` 0 with no counts.
+
+  - `hasVulnerabilityAlertsEnabled` false: `enabled=0`, no counts, logged at debug (a common, valid state).
+  - GitHub answers `FORBIDDEN` for the repo (the GraphQL error the permission probe also relies on), in the batch or in a per-repo query, or answers null for `vulnerabilityAlerts`: `enabled=0`, no counts, logged once at warn with the repo and the error type, never a credential.
+  - Any other GraphQL error fails the repo as in the other collectors; the other repos of the batch are unaffected.
+    The log uses the `...Context` slog methods with the context of the batch or repo span, at most one line per repo per cycle.
+
+- **Series that drop out.** Like `github.pr.open.by_age` and `github.pr.checks`, a combination with no open alert has no data point: each cycle replaces the previous snapshot, so a (severity, ecosystem, scope) series stops being reported the cycle after its last alert closes, and a missing series means zero. A repo whose collection fails reports nothing that cycle, as for the other collectors. `age` has a series per severity with open alerts only. `enabled` has one series per repo collected successfully.
+
+- **Cardinality.** Per repo: at most 4 severities × E ecosystems the repo uses × 2 scopes `count` series, 4 `age` series and 1 `enabled` series. The SDK limit is 2,000 attribute sets per instrument, counted across all targets of the process, past which new sets go to one `otel.metric.overflow="true"` series. Measured on the `zextras` org, 68 repos with 3,097 open alerts: 280 `count` series (at most 2 ecosystems in one repo, so at most 68 × 4 × 2 × 2 = 1,088), 205 `age` series (at most 272) and, with 399 repos collected, 399 `enabled` series. Each is far below 2,000, and `count` stays below it while repos use fewer than 4 ecosystems on average; the documentation says so and tells to watch the backend's active series.
+
+- **Own collector and setting, like `collection.pr_checks`.** `collection.dependabot_alerts`: top-level default `false`, per-target override, same validation. With it off the collector is not built, the Runner skips it, no query reads an alert field and no instrument is registered, so no `github.dependabot.*` series exists. The collector registers its own span value (`github_exporter.collector=dependabot`).
+
+- **Permissions.** Reading alerts needs Dependabot alerts read: App permission `vulnerability_alerts`, fine-grained PAT permission "Dependabot alerts". With the setting on, `requirements()` adds `vulnerability_alerts`, probed with `vulnerabilityAlerts(first: 1) { totalCount }` under its own alias (GitHub reports FORBIDDEN for the first forbidden field of a node only, so each probed field needs its own top-level alias). A classic PAT needs no change to `checkScopes`: the REST endpoint for a repo's Dependabot alerts accepts `repo` (the response of `GET /repos/{owner}/{repo}/dependabot/alerts` for a token with `repo` and not `security_events` lists `repo` among `X-Accepted-OAuth-Scopes`), and the GraphQL field read private repos with `repo` alone. `security_events` is accepted too but is not needed on top of `repo`, and `public_repo` covers public repos only, which the `repo` the check already requires includes. The user behind a token must also have access to the repo's security alerts, which an admin of the repo or an org owner or security manager has.
+
+- **Tests with the mock GitHub.** The e2e mock serves `hasVulnerabilityAlertsEnabled` and `vulnerabilityAlerts` when a query asks for them; `tests/e2e/harness_test.go` turns the setting on, because `TestDashboardQueries` requires every registry metric to reach Prometheus. The integration live-check test runs the collector on and off, over OTLP and Prometheus.
+
+## Risks
+
+- A credential without access to a repo's alerts may get an empty list instead of FORBIDDEN for that repo; such a repo then reads as `enabled=1` with no counts. The permission probe catches a missing permission at startup, but not a per-repo restriction.
+- A repo with many open alerts is read in pages of 100: 886 open alerts are 9 requests per cycle for that repo.
+- A new GitHub severity or ecosystem is counted as `low` or `other` until the registry lists it.
