@@ -24,6 +24,9 @@ type PermissionCheck struct {
 	// PRChecks is true when the PR collector reads each PR's status check
 	// rollup and mergeability (collection.pr_checks).
 	PRChecks bool
+	// DependabotAlerts is true when the Dependabot alert collector reads each
+	// repo's open alerts (collection.dependabot_alerts).
+	DependabotAlerts bool
 }
 
 // requirement is one permission a collector needs, with the GraphQL field a
@@ -57,11 +60,16 @@ func (p PermissionCheck) requirements() []requirement {
 			requirement{"checks", "collection.pr_checks", "checks", field},
 		)
 	}
+	if p.DependabotAlerts {
+		reqs = append(reqs, requirement{"vulnerability_alerts", "collection.dependabot_alerts", "dependabot", "vulnerabilityAlerts(first: 1) { totalCount }"})
+	}
 	return reqs
 }
 
 // classicRepoScope is the classic PAT scope that grants read access to
-// private repos; public repos need no scope.
+// private repos; public repos need no scope. It also grants Dependabot
+// alerts: GET /repos/{owner}/{repo}/dependabot/alerts accepts it in
+// X-Accepted-OAuth-Scopes, next to security_events.
 const classicRepoScope = "repo"
 
 // CheckPermissions verifies that the client's credential grants every

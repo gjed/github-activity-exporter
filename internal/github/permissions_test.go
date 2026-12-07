@@ -59,8 +59,31 @@ func TestCheckPermissions_App(t *testing.T) {
 		permissions map[string]string
 		dashboard   bool
 		prChecks    bool
+		dependabot  bool
 		want        []string // substrings of the error; nil means no error
 	}{
+		{
+			name:        "alerts off needs no alerts permission",
+			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read"},
+		},
+		{
+			name:        "alerts on with vulnerability_alerts",
+			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read", "vulnerability_alerts": "read"},
+			dependabot:  true,
+		},
+		{
+			name:        "alerts on missing vulnerability_alerts",
+			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read"},
+			dependabot:  true,
+			want:        []string{"vulnerability_alerts: read (collection.dependabot_alerts)"},
+		},
+		{
+			name:        "alerts and checks on missing both",
+			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read"},
+			prChecks:    true,
+			dependabot:  true,
+			want:        []string{"statuses: read", "checks: read", "vulnerability_alerts: read (collection.dependabot_alerts)"},
+		},
 		{
 			name:        "checks off needs no checks permissions",
 			permissions: map[string]string{"metadata": "read", "pull_requests": "read", "issues": "read"},
@@ -111,7 +134,7 @@ func TestCheckPermissions_App(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := checkApp(t, tt.permissions, internalgithub.PermissionCheck{Owners: []string{"acme"}, Dashboard: tt.dashboard, PRChecks: tt.prChecks})
+			err := checkApp(t, tt.permissions, internalgithub.PermissionCheck{Owners: []string{"acme"}, Dashboard: tt.dashboard, PRChecks: tt.prChecks, DependabotAlerts: tt.dependabot})
 			assertMissing(t, err, tt.want)
 		})
 	}
@@ -199,14 +222,14 @@ func probeData(owner string, forbidden ...string) string {
 	repo := `{"repositories":{"nodes":[{"nameWithOwner":"` + owner + `/secret"}]}}`
 	granted := `{"repositories":{"nodes":[{"x":{"totalCount":1}}]}}`
 	denied := `{"repositories":{"nodes":[null]}}`
-	data := map[string]string{"repo": repo, "pulls": granted, "issues": granted, "checks": granted}
+	data := map[string]string{"repo": repo, "pulls": granted, "issues": granted, "checks": granted, "dependabot": granted}
 	var errs []string
 	for _, alias := range forbidden {
 		data[alias] = denied
 		errs = append(errs, `{"type":"FORBIDDEN","path":["`+alias+`","repositories","nodes",0,"x"],"message":"Resource not accessible by personal access token"}`)
 	}
 	var fields []string
-	for _, k := range []string{"repo", "pulls", "issues", "checks"} {
+	for _, k := range []string{"repo", "pulls", "issues", "checks", "dependabot"} {
 		fields = append(fields, `"`+k+`":`+data[k])
 	}
 	out := `{"data":{` + strings.Join(fields, ",") + `}`
@@ -351,5 +374,51 @@ func TestCheckPermissions_FineGrainedChecks(t *testing.T) {
 		if got := strings.Contains(query, "statusCheckRollup"); got != prChecks {
 			t.Errorf("prChecks=%v: query reads the rollup = %v: %s", prChecks, got, query)
 		}
+	}
+}
+
+// With collection.dependabot_alerts on, the probe reads vulnerabilityAlerts
+// under its own alias, and a forbidden answer names vulnerability_alerts and
+// no other permission; with it off, the probe does not read it. The
+// requirements of the other fields are unaffected.
+func TestCheckPermissions_FineGrainedDependabotAlerts(t *testing.T) {
+	srv, _ := patServer(t, nil, func(owner string) string { return probeData(owner, "dependabot") })
+	c := newPoolClient(t, srv.URL)
+	err := c.CheckPermissions(context.Background(), internalgithub.PermissionCheck{Owners: []string{"acme"}, DependabotAlerts: true})
+	assertMissing(t, err, []string{"vulnerability_alerts: read (collection.dependabot_alerts)", "probed on acme/secret"})
+	if strings.Contains(err.Error(), "pull_requests") || strings.Contains(err.Error(), "issues") {
+		t.Errorf("error %q names a permission the probe read", err)
+	}
+
+	for _, on := range []bool{false, true} {
+		var query string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/graphql" {
+				b, _ := io.ReadAll(r.Body)
+				query = string(b)
+			}
+			_, _ = w.Write([]byte(`{"data":{}}`))
+		}))
+		c := newPoolClient(t, srv.URL)
+		if err := c.CheckPermissions(context.Background(), internalgithub.PermissionCheck{Owners: []string{"acme"}, DependabotAlerts: on}); err != nil {
+			t.Fatalf("dependabotAlerts=%v: %v", on, err)
+		}
+		srv.Close()
+		if got := strings.Contains(query, "vulnerabilityAlerts"); got != on {
+			t.Errorf("dependabotAlerts=%v: query reads vulnerabilityAlerts = %v: %s", on, got, query)
+		}
+	}
+}
+
+// A classic token with the repo scope needs no more for Dependabot alerts.
+func TestCheckPermissions_ClassicDependabotAlerts(t *testing.T) {
+	scopes := "repo"
+	srv, probes := patServer(t, &scopes, func(string) string { return `{}` })
+	c := newPoolClient(t, srv.URL)
+	if err := c.CheckPermissions(context.Background(), internalgithub.PermissionCheck{Owners: []string{"acme"}, DependabotAlerts: true}); err != nil {
+		t.Fatalf("CheckPermissions: %v", err)
+	}
+	if probes.Load() != 0 {
+		t.Errorf("classic token sent %d GraphQL probes, want 0", probes.Load())
 	}
 }
