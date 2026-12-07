@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Install the OTel Weaver CLI for CI environments.
-# Usage: ./scripts/install-weaver.sh [version]
+# Usage: ./scripts/install-weaver.sh <version>
+# The version is required: `make install-weaver` passes WEAVER_VERSION, the single
+# pin tracked by Renovate, so this script carries no default that could go stale.
 set -euo pipefail
 
-VERSION="${1:-0.23.0}"
+VERSION="${1:?usage: install-weaver.sh <version>}"
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
 

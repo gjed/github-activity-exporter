@@ -1,6 +1,7 @@
 BINARY        := github-activity-exporter
 CMD           := ./cmd/github-activity-exporter
 
+# renovate: datasource=github-releases depName=open-telemetry/weaver
 WEAVER_VERSION ?= 0.29.0
 WEAVER_IMAGE   ?= otel/weaver:v$(WEAVER_VERSION)
 
