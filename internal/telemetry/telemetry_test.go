@@ -402,7 +402,7 @@ func TestNew_PrometheusBridge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("product reader: %v", err)
 	}
-	productMP := sdkmetric.NewMeterProvider(sdkmetric.WithReader(product), sdkmetric.WithResource(resource.Empty()))
+	productMP := sdkmetric.NewMeterProvider(sdkmetric.WithReader(product), sdkmetric.WithResource(resource.NewSchemaless(attribute.String("service.name", "test"))))
 	pc, _ := productMP.Meter("p").Int64Counter("product.counter")
 	pc.Add(context.Background(), 1)
 

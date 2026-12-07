@@ -75,7 +75,7 @@ func TestProductMetricsIsolation(t *testing.T) {
 					ExportInterval:    time.Hour,
 					PrometheusEnabled: true,
 					PrometheusAddr:    "127.0.0.1:0",
-					Resource:          resource.Empty(),
+					Resource:          resource.NewSchemaless(attribute.String("service.name", "test")),
 					Version:           "1.2.3",
 				}, nil)
 				if err != nil {
