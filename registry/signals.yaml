@@ -22,7 +22,10 @@ metrics:
       Counts open pull requests only; vcs.change.state is open or wip (a draft
       pull request). Closed and merged volumes come from the github.pr.closed
       and github.pr.merged counters. Use the github.pr.label attribute for
-      label breakdown. vcs.repository.url.full is the web URL of the
+      label breakdown: a pull request with labels is counted in the point
+      with no label and again in one point per label, so a sum over the
+      metric counts it more than once; select "github.pr.label"="" to count
+      each pull request once. vcs.repository.url.full is the web URL of the
       repository on its own host, so a GitHub Enterprise target reports its
       own host.
     attributes:
