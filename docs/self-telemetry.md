@@ -64,7 +64,7 @@ With self-telemetry traces active ([#75](https://github.com/gjed/github-activity
 github_exporter.cycle                      exporter.target, github_exporter.cycle.repos, github_exporter.cycle.outcome
 ├── GET /orgs/{org}/repos                  discovery, first cycle only
 ├── github_exporter.collect                github_exporter.collector (pr, issue, dashboard), github_exporter.failed_repos
-│   ├── github_exporter.repo               github.org, github.repo: one per repo (PR scan, issue title-filter listing)
+│   ├── github_exporter.repo               vcs.owner.name, vcs.repository.name: one per repo (PR scan, issue title-filter listing)
 │   │   ├── github_exporter.rate_limit.wait  github.api.rate_limit.resource, github_exporter.rate_limit.reason (primary, secondary)
 │   │   └── POST /graphql                  one per request and per attempt
 │   └── github_exporter.batch              github_exporter.batch.size, github_exporter.failed_repos: one per issue or dashboard batch
@@ -95,12 +95,12 @@ With traces active too, a line logged inside a span carries the span's trace and
 
 Attribute keys are the registry attribute names, on stdout too:
 
-| Key before [#76](https://github.com/gjed/github-activity-exporter/issues/76) | Key now                                 |
-| ---------------------------------------------------------------------------- | --------------------------------------- |
-| `target`                                                                     | `exporter.target`                       |
-| `repo` (`owner/name`)                                                        | `github.org` and `github.repo` (`name`) |
-| `owner`                                                                      | `github.org`                            |
-| `resource` (rate limit pool)                                                 | `github.api.rate_limit.resource`        |
+| Key before [#76](https://github.com/gjed/github-activity-exporter/issues/76) | Key now                                             |
+| ---------------------------------------------------------------------------- | --------------------------------------------------- |
+| `target`                                                                     | `exporter.target`                                   |
+| `repo` (`owner/name`)                                                        | `vcs.owner.name` and `vcs.repository.name` (`name`) |
+| `owner`                                                                      | `vcs.owner.name`                                    |
+| `resource` (rate limit pool)                                                 | `github.api.rate_limit.resource`                    |
 
 Some lines stay on stdout only: lines logged before self-telemetry starts (config, health server), the Prometheus bridge and profiles lines, and the errors of the OTLP exporters themselves (`OTLP export failed`, the unauthorized push hint, `opentelemetry error`, `shutdown error`, `self-telemetry shutdown error`), so an OTLP backend that is down never gets its own export errors queued for export. A cycle's `metrics flush failed` is exported with its flush span. While the backend is down, the batch processor drops records once its queue is full; stdout keeps them all. No line, on either output, carries a GitHub token, a GitHub App key or an OTLP header value.
 

@@ -4,7 +4,7 @@ All metric names and attributes are defined in the OTel registry at [`registry/`
 
 | Metric                                      | Instrument    | Description                                          |
 | ------------------------------------------- | ------------- | ---------------------------------------------------- |
-| `github.pr.count`                           | UpDownCounter | Open PR count by repo, state (open, draft) and label |
+| `vcs.change.count`                          | UpDownCounter | Open PR count by repo, state (open, wip) and label   |
 | `github.pr.age`                             | Gauge         | Age in seconds of the oldest open PR per repo        |
 | `github.pr.created`                         | Counter       | PRs created                                          |
 | `github.pr.merged`                          | Counter       | PRs merged                                           |
@@ -30,7 +30,7 @@ All metric names and attributes are defined in the OTel registry at [`registry/`
 
 ## PR events
 
-Each cycle the exporter reads every open PR of a repo, with no limit, for `github.pr.count`, `github.pr.age`, `github.pr.review_status`, `github.pr.open.by_age` and, with `collection.pr_checks`, `github.pr.checks`. It then reads PRs by last update, newest first, back to the start of the previous cycle's window, and counts the events of the selected PRs that it has not counted yet:
+Each cycle the exporter reads every open PR of a repo, with no limit, for `vcs.change.count`, `github.pr.age`, `github.pr.review_status`, `github.pr.open.by_age` and, with `collection.pr_checks`, `github.pr.checks`. It then reads PRs by last update, newest first, back to the start of the previous cycle's window, and counts the events of the selected PRs that it has not counted yet:
 
 - `github.pr.created`, `github.pr.merged`, `github.pr.closed` (closed without merge; merged PRs count only in `github.pr.merged`), `github.pr.close.duration`, `github.pr.lines.added`, `github.pr.lines.removed` and `github.pr.automerged`.
 - The window runs from the start of the repo's previous successful cycle, capped at 30 days back, to the start of the current cycle. Each event is counted once; a PR updated while the scan pages, and so missed, is counted by the next cycle.
@@ -41,28 +41,28 @@ Rates, globally and per repo:
 
 ```promql
 sum(rate({"github.pr.merged"}[1h]))
-sum by ("github.org", "github.repo") (increase({"github.pr.created"}[1d]))
+sum by ("vcs.owner.name", "vcs.repository.name") (increase({"github.pr.created"}[1d]))
 ```
 
-Closed and merged totals are not exported as gauges. Use `increase({"github.pr.merged"}[30d])` instead of `{"github.pr.count", "github.pr.state"="merged"}`.
+Closed and merged totals are not exported as gauges. Use `increase({"github.pr.merged"}[30d])` instead of `{"vcs.change.count", "vcs.change.state"="merged"}`.
 
 ## PR size and author
 
 `github.pr.lines.added` and `github.pr.lines.removed` record the additions and deletions GitHub reports for each merged or closed PR, on the same event as `github.pr.close.duration`, so each PR is recorded once. The values come with the event scan's query: no extra request, no extra GraphQL points. Bucket boundaries, shared by both: 0, 10, 50, 100, 250, 500, 1000, 2500, 5000, 10000 lines.
 
 ```promql
-histogram_quantile(0.9, sum by (le, "github.repo") (rate({"github.pr.lines.added_bucket"}[1d])))
+histogram_quantile(0.9, sum by (le, "vcs.repository.name") (rate({"github.pr.lines.added_bucket"}[1d])))
 ```
 
-`collection.pr_author: true` (top level for every target, or per target under `targets[].collection`) adds `github.pr.author` to `github.pr.count`, `github.pr.created`, `github.pr.merged`, `github.pr.closed`, `github.pr.automerged`, `github.pr.lines.added`, `github.pr.lines.removed` and `github.pr.close.duration`. It is off by default; with it off no PR metric carries the attribute and the series are the same as without the setting. `github.pr.age` and `github.pr.review_status` never carry it.
+`collection.pr_author: true` (top level for every target, or per target under `targets[].collection`) adds `github.pr.author` to `vcs.change.count`, `github.pr.created`, `github.pr.merged`, `github.pr.closed`, `github.pr.automerged`, `github.pr.lines.added`, `github.pr.lines.removed` and `github.pr.close.duration`. It is off by default; with it off no PR metric carries the attribute and the series are the same as without the setting. `github.pr.age` and `github.pr.review_status` never carry it.
 
 The value is the login the GraphQL API returns. For a GitHub App bot that is the app name without the `[bot]` suffix of its REST login: the Renovate app is recorded as `github.pr.author="renovate"`, though the `authors` filter selects it as `renovate[bot]`. A self-hosted bot that runs as a user account (for example `renovate-bot`) has the same login in both. A PR whose author account was deleted is recorded without the attribute.
 
-On `github.pr.count` every series of a repo (each state and label) is split by author, so `sum by ("github.pr.state")` over it is unchanged. The counters are added to at zero every cycle, so a series exists before its first event: with the setting on, that holds for the series without the attribute and for each author with an open PR in the repo or an event in the window. An author whose first event comes with no open PR creates the series at its own value, which `rate()` and `increase()` do not count.
+On `vcs.change.count` every series of a repo (each state and label) is split by author, so `sum by ("vcs.change.state")` over it is unchanged. The counters are added to at zero every cycle, so a series exists before its first event: with the setting on, that holds for the series without the attribute and for each author with an open PR in the repo or an event in the window. An author whose first event comes with no open PR creates the series at its own value, which `rate()` and `increase()` do not count.
 
-**Upgrade note.** Before this setting covered counters and the gauge, a target that already set `collection.pr_author` recorded `github.pr.count` and the `github.pr.created`, `github.pr.merged`, `github.pr.closed` and `github.pr.automerged` counters without the author. They are now split by `github.pr.author`, and the series without it only grow for deleted accounts. A query or alert that selects one repo series must aggregate, for example `sum by ("github.org", "github.repo") (increase({"github.pr.merged"}[7d]))`; `increase({"github.pr.merged", "github.repo"="x"}[7d]) == 0` no longer matches the repo's total.
+**Upgrade note.** Before this setting covered counters and the gauge, a target that already set `collection.pr_author` recorded `vcs.change.count` and the `github.pr.created`, `github.pr.merged`, `github.pr.closed` and `github.pr.automerged` counters without the author. They are now split by `github.pr.author`, and the series without it only grow for deleted accounts. A query or alert that selects one repo series must aggregate, for example `sum by ("vcs.owner.name", "vcs.repository.name") (increase({"github.pr.merged"}[7d]))`; `increase({"github.pr.merged", "vcs.repository.name"="x"}[7d]) == 0` no longer matches the repo's total.
 
-Each author splits every repo's histogram series. A histogram is 13 series per attribute set (11 buckets, `_sum`, `_count`; 12 for `github.pr.close.duration`), so the setting adds 38 histogram series per author and repo pair that merges or closes a PR, up to 4 counter series (created, merged, closed, automerged) per author and repo pair, each created at zero for an author with an open PR in the repo, and one `github.pr.count` series per state and label for each author with open PRs in a repo. On one org of 392 repos, the 511 pairs seen in 30 days took the three histograms from 6,422 series to 19,418. Pairs are kept until the exporter restarts, not only for 30 days. Past 2,000 attribute sets on one instrument, counted across all targets of the process, the OpenTelemetry SDK records every new set in a single `otel.metric.overflow="true"` series with no other attribute: no author, target, org, repo or state. The limit applies to every instrument, so it covers `github.pr.count` and the four PR counters as well as the histograms. A new author's counter increments and open PR counts then go to that series, and the by-repo and by-state PR panels undercount without an error. `github.pr.count` has an attribute set per repo, state, label and author, so on a large org it can reach the limit before the histograms do. A target with the setting on can push the other targets' PR metrics into that series.
+Each author splits every repo's histogram series. A histogram is 13 series per attribute set (11 buckets, `_sum`, `_count`; 12 for `github.pr.close.duration`), so the setting adds 38 histogram series per author and repo pair that merges or closes a PR, up to 4 counter series (created, merged, closed, automerged) per author and repo pair, each created at zero for an author with an open PR in the repo, and one `vcs.change.count` series per state and label for each author with open PRs in a repo. On one org of 392 repos, the 511 pairs seen in 30 days took the three histograms from 6,422 series to 19,418. Pairs are kept until the exporter restarts, not only for 30 days. Past 2,000 attribute sets on one instrument, counted across all targets of the process, the OpenTelemetry SDK records every new set in a single `otel.metric.overflow="true"` series with no other attribute: no author, target, org, repo or state. The limit applies to every instrument, so it covers `vcs.change.count` and the four PR counters as well as the histograms. A new author's counter increments and open PR counts then go to that series, and the by-repo and by-state PR panels undercount without an error. `vcs.change.count` has an attribute set per repo, state, label and author, so on a large org it can reach the limit before the histograms do. A target with the setting on can push the other targets' PR metrics into that series.
 
 ## PR merger
 
@@ -74,7 +74,7 @@ The value is the login the GraphQL API returns, in the same form as `github.pr.a
 sum by ("github.pr.merged_by") (increase({"github.pr.merged", "github.pr.author"="renovate"}[30d]))
 ```
 
-With the setting on, `github.pr.merged` is split by merger. The series without the attribute are added to at zero every cycle, as before, and only grow for deleted merger accounts. A merger's series cannot be created before its first merge, and a series that starts at 1 is invisible to `rate()` and `increase()`. So the cycle that reads a merger's first merge in a repo creates the series at zero and adds the merge in the next cycle: every merge is counted and keeps its merger, a cycle late for the first one. Totals over `github.pr.merged` are exact apart from that delay, and a merge held back when the exporter stops is lost, as every count is on a restart. A query or alert that selects one repo series must aggregate, for example `sum by ("github.org", "github.repo") (increase({"github.pr.merged"}[7d]))`.
+With the setting on, `github.pr.merged` is split by merger. The series without the attribute are added to at zero every cycle, as before, and only grow for deleted merger accounts. A merger's series cannot be created before its first merge, and a series that starts at 1 is invisible to `rate()` and `increase()`. So the cycle that reads a merger's first merge in a repo creates the series at zero and adds the merge in the next cycle: every merge is counted and keeps its merger, a cycle late for the first one. Totals over `github.pr.merged` are exact apart from that delay, and a merge held back when the exporter stops is lost, as every count is on a restart. A query or alert that selects one repo series must aggregate, for example `sum by ("vcs.owner.name", "vcs.repository.name") (increase({"github.pr.merged"}[7d]))`.
 
 The setting adds one `github.pr.merged` series per merger and repo pair, multiplied by the authors of the merged PRs when `collection.pr_author` is on. Pairs are kept until the exporter restarts. The 2,000 attribute set limit per instrument described under [PR size and author](#pr-size-and-author) applies to `github.pr.merged`: past it, new sets go to a single `otel.metric.overflow="true"` series with no target, org, repo, author or merger, and the by-repo merge panels undercount without an error. Watch the active series of your backend after enabling it on a large org.
 
@@ -82,7 +82,7 @@ The setting adds one `github.pr.merged` series per merger and repo pair, multipl
 
 `github.pr.age` is the age in seconds of the oldest open PR of a repo. `github.pr.open.by_age` counts the open PRs per age bucket, so a repo with one PR from 2018 and 39 fresh ones differs from a repo whose 40 PRs are all five months old. The buckets are fixed: `<1d`, `1-7d`, `7-30d`, `30-90d` and `90d+`, each including its lower bound (a PR of exactly 7 days is in `7-30d`). The age is the time since `createdAt` when the open scan reads the PR, from data the scan already reads: no extra request, and always on.
 
-It has the `github.pr.state` (`open` or `draft`) and `github.pr.label` dimensions of `github.pr.count`: a point per state and bucket, and one per label of each PR, so a PR with two labels is in two label points, and the points with no label (`"github.pr.label"=""`) count each PR once. A bucket with no PR has no point, so read a missing series as 0. It does not carry `github.pr.author`, with or without `collection.pr_author`.
+It has the `github.pr.label` dimension of `vcs.change.count` and, for the state, `github.pr.state` (`open` or `draft`), where `vcs.change.count` has `vcs.change.state` (`open` or `wip`): a point per state and bucket, and one per label of each PR, so a PR with two labels is in two label points, and the points with no label (`"github.pr.label"=""`) count each PR once. A bucket with no PR has no point, so read a missing series as 0. It does not carry `github.pr.author`, with or without `collection.pr_author`.
 
 ```promql
 sum by ("github.pr.age_bucket") (last_over_time({"github.pr.open.by_age", "github.pr.label"="renovate"}[10m]))
@@ -96,7 +96,7 @@ The gauge counts PRs and `github.pr.age` is seconds: the bucket is a separate me
 
 - `github.pr.checks_state`: `success`, `failure`, `pending`, `error` for the rollup states of the same name, `pending` also for `EXPECTED` (a required check that has not reported), and `none` for a PR whose head commit has no checks.
 - `github.pr.mergeable`: `mergeable`, `conflicting`, or `unknown`, the state GitHub reports. GitHub computes it lazily, so a PR often reads `unknown` the first time and settles within a few cycles.
-- `github.pr.state` (`open` or `draft`) and `github.pr.label`, as on `github.pr.count`. Not `github.pr.author`.
+- `github.pr.state` (`open` or `draft`) and `github.pr.label`, as on `vcs.change.count`, which names the state `vcs.change.state` and calls a draft `wip`. Not `github.pr.author`.
 
 ```promql
 sum by ("github.pr.checks_state", "github.pr.mergeable") (last_over_time({"github.pr.checks", "github.pr.label"="renovate", "github.pr.state"="open"}[10m]))
@@ -104,14 +104,14 @@ sum by ("github.pr.checks_state", "github.pr.mergeable") (last_over_time({"githu
 
 The setting needs more of GitHub than the rest: the rollup needs read access to commit statuses and checks (see [GitHub permissions](github-permissions.md)), and the open scan reads 25 PRs per request instead of 100 (see [Collection](collection.md)), because GitHub answers a heavier page of 100 with HTTP 502.
 
-**Cardinality.** Both gauges are separate metrics, not attributes on `github.pr.count`, because attributes multiply. With N labels and A authors (`collection.pr_author`), `github.pr.count` has up to 2 × (N + 1) series per repo (two states, the state alone and each label), times A with the author. As attributes, the age bucket would multiply that by 5 and checks and mergeability by 15: for N = 20 and A = 10, 420 series per repo become 2,100 and 6,300, and one repo would pass the 2,000 attribute sets per instrument that the OpenTelemetry SDK allows, past which every new set, of every repo and target, goes to one `otel.metric.overflow="true"` series and `github.pr.count` undercounts with no error. The gauges have their own limit and do not carry the author, so their worst case per repo does not depend on A:
+**Cardinality.** Both gauges are separate metrics, not attributes on `vcs.change.count`, because attributes multiply. With N labels and A authors (`collection.pr_author`), `vcs.change.count` has up to 2 × (N + 1) series per repo (two states, the state alone and each label), times A with the author. As attributes, the age bucket would multiply that by 5 and checks and mergeability by 15: for N = 20 and A = 10, 420 series per repo become 2,100 and 6,300, and one repo would pass the 2,000 attribute sets per instrument that the OpenTelemetry SDK allows, past which every new set, of every repo and target, goes to one `otel.metric.overflow="true"` series and `vcs.change.count` undercounts with no error. The gauges have their own limit and do not carry the author, so their worst case per repo does not depend on A:
 
 | Metric                  | Worst case per repo | N = 20 |
 | ----------------------- | ------------------- | ------ |
 | `github.pr.open.by_age` | 5 × 2 × (N + 1)     | 210    |
 | `github.pr.checks`      | 5 × 3 × 2 × (N + 1) | 630    |
 
-Only combinations that occur are exported, so a repo has at most one series per open PR and label of each state, and none without open PRs. The 2,000 sets are counted across all targets of the process: on a large org, where the worst cases add up, past it the by-bucket and by-checks panels undercount without an error, and `github.pr.count` is not affected. `github.pr.open.by_age` is always on, with no setting to turn it off, so this applies from the upgrade that adds it, with no config change: an org whose open PRs, states and labels add up to more than 2,000 combinations across its repos undercounts on the by-age panels without an error. Watch the active series of your backend after upgrading and after enabling `collection.pr_checks`.
+Only combinations that occur are exported, so a repo has at most one series per open PR and label of each state, and none without open PRs. The 2,000 sets are counted across all targets of the process: on a large org, where the worst cases add up, past it the by-bucket and by-checks panels undercount without an error, and `vcs.change.count` is not affected. `github.pr.open.by_age` is always on, with no setting to turn it off, so this applies from the upgrade that adds it, with no config change: an org whose open PRs, states and labels add up to more than 2,000 combinations across its repos undercounts on the by-age panels without an error. Watch the active series of your backend after upgrading and after enabling `collection.pr_checks`.
 
 ## Dependabot alerts
 
@@ -147,10 +147,60 @@ The measurement is the `zextras` org's 3,097 open alerts: 136 critical, 1,198 hi
 
 The exporter reads the alerts through the same batched GraphQL query as the issue counts, `graphql_batch_size` repos per request, and a repo with more than 100 open alerts continues on its own with 100 per request (see [Collection](collection.md)).
 
+## Semantic conventions
+
+The registry follows the [OpenTelemetry semantic conventions](https://github.com/open-telemetry/semantic-conventions/tree/v1.45.0/model/vcs) v1.45.0, pinned in [`registry/manifest.yaml`](../registry/manifest.yaml), where they cover what the exporter records, and keeps project names where they do not. The `vcs.*` conventions are `release_candidate` in that version, so weaver live-check reports them as not stable.
+
+| Name                      | Kind                   | Used on                                                               |
+| ------------------------- | ---------------------- | --------------------------------------------------------------------- |
+| `vcs.change.count`        | metric (UpDownCounter) | the open PR count, unit `{change}`                                    |
+| `vcs.owner.name`          | attribute              | every metric of a repo and the `github_exporter.repo` span: the owner |
+| `vcs.repository.name`     | attribute              | the same: the repository name without the owner                       |
+| `vcs.repository.url.full` | attribute              | `vcs.change.count` only: the repository's web URL                     |
+| `vcs.change.state`        | attribute              | `vcs.change.count` only: `open`, or `wip` for a draft PR              |
+
+- `vcs.repository.url.full` comes from the repository URL GitHub returns in the open PR query, without the `.git` extension, so a GitHub Enterprise Server target reports its own host, not `github.com`. It is one value per repo: no new series.
+- `vcs.change.count` also carries `exporter.target`, `github.pr.label` and, with `collection.pr_author`, `github.pr.author`. The conventions do not list them; the label and author breakdown is what the PR, Renovate and KPI dashboards filter on. `vcs.provider.name` is not set.
+- `github.pr.open.by_age` and `github.pr.checks` keep `github.pr.state` (`open` or `draft`): the other open PR gauges are not counts of changes by state.
+- `vcs.change.count` is declared in `registry/signals.yaml` with the semantic convention's name, instrument and unit rather than imported from it. A weaver live-check of an imported metric uses the upstream definition, which has no place for `exporter.target` or the PR label and author, and associates the metric with a `vcs.repository` entity whose `vcs.repository.url.full` the live-check expects on the resource, where this exporter has one process for many repos.
+
+These stay project names, because v1.45.0 has no equivalent:
+
+| Metric                                                                              | Why                                                                       |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `github.pr.age`                                                                     | `vcs.change.duration` is per PR; there is no oldest-per-repo metric       |
+| `github.pr.created`, `github.pr.merged`, `github.pr.closed`, `github.pr.automerged` | no change event counters                                                  |
+| `github.pr.close.duration`                                                          | `vcs.change.time_to_merge` is a per-PR gauge, not a histogram             |
+| `github.pr.lines.added`, `github.pr.lines.removed`                                  | `vcs.ref.lines_delta` is per open branch against trunk, not per merged PR |
+| `github.pr.review_status`, `github.pr.open.by_age`, `github.pr.checks`              | no equivalent                                                             |
+| `github.issue.*`, `github.dependabot.*`, `renovate.*`, `github_exporter.*`          | no issue, alert, Renovate or exporter conventions                         |
+
+The per-PR `vcs.change.duration`, `vcs.change.time_to_merge` and `vcs.change.time_to_approval` need `vcs.ref.head.name`, so they are one series per PR; they are not recorded.
+
+### Renamed from earlier versions
+
+Queries, alerts and dashboards that use the old names stop matching. The generated dashboards and the chart's copies use the new ones.
+
+| Kind                   | Old                                                   | New                                                |
+| ---------------------- | ----------------------------------------------------- | -------------------------------------------------- |
+| Metric                 | `github.pr.count`                                     | `vcs.change.count` (unit `{pr}` is now `{change}`) |
+| Metric attribute       | `github.org`                                          | `vcs.owner.name`                                   |
+| Metric attribute       | `github.repo`                                         | `vcs.repository.name`                              |
+| Attribute on the count | `github.pr.state`                                     | `vcs.change.state`                                 |
+| Attribute value        | `github.pr.state="draft"` on the count                | `vcs.change.state="wip"`                           |
+| Attribute value        | `github.pr.state="open"` on the count                 | `vcs.change.state="open"`                          |
+| Attribute added        |                                                       | `vcs.repository.url.full` on `vcs.change.count`    |
+| Span attribute         | `github.org`, `github.repo` on `github_exporter.repo` | `vcs.owner.name`, `vcs.repository.name`            |
+| Prometheus name        | `github_pr_count` (escaped)                           | `vcs_change_count` (escaped)                       |
+| Log key                | `github.org`                                          | `vcs.owner.name`                                   |
+| Log key                | `github.repo`                                         | `vcs.repository.name`                              |
+
+The two attribute renames apply to every metric of a repo: all `github.*`, `github.dependabot.*` and `renovate.*` metrics, with the same values. Every other attribute, metric and value keeps its name.
+
 ## Metric naming
 
-The registry name is the stored name ([#14](https://github.com/gjed/github-activity-exporter/issues/14)). OTLP and the Prometheus bridge expose `github.pr.count` as `github.pr.count`: no `_total` or unit suffix (`_seconds`), no underscore escaping. Histograms add only the classic sample series `<name>_bucket`, `<name>_sum` and `<name>_count`, for example `github_exporter.scrape.duration_bucket`. CI checks both outputs against the registry.
+The registry name is the stored name ([#14](https://github.com/gjed/github-activity-exporter/issues/14)). OTLP and the Prometheus bridge expose `vcs.change.count` as `vcs.change.count`: no `_total` or unit suffix (`_seconds`), no underscore escaping. Histograms add only the classic sample series `<name>_bucket`, `<name>_sum` and `<name>_count`, for example `github_exporter.scrape.duration_bucket`. CI checks both outputs against the registry.
 
-Your backend must keep the names as sent (OTLP translation strategy `NoTranslation`); the settings per backend are in [Backend requirements](../README.md#backend-requirements). With any other setting the backend stores escaped or suffixed names (for example `github_pr_count`), which do not match the registry.
+Your backend must keep the names as sent (OTLP translation strategy `NoTranslation`); the settings per backend are in [Backend requirements](../README.md#backend-requirements). With any other setting the backend stores escaped or suffixed names (for example `vcs_change_count`), which do not match the registry.
 
-`/metrics` does not serve the OpenMetrics text format, because OpenMetrics requires counter names to end in `_total`. Scrapers that ask for OpenMetrics first, as Prometheus 3.x and Alloy do by default, get the Prometheus text format, which keeps the `counter` type. The name escaping comes from the `Accept` clause that matches: Prometheus 3.x also offers `text/plain;version=1.0.0;escaping=allow-utf-8` and gets `github.pr.count`. A scraper that offers only OpenMetrics, or an old text format, gets underscore-escaped names such as `github_pr_count`; add `PrometheusText1.0.0` to its `scrape_protocols`.
+`/metrics` does not serve the OpenMetrics text format, because OpenMetrics requires counter names to end in `_total`. Scrapers that ask for OpenMetrics first, as Prometheus 3.x and Alloy do by default, get the Prometheus text format, which keeps the `counter` type. The name escaping comes from the `Accept` clause that matches: Prometheus 3.x also offers `text/plain;version=1.0.0;escaping=allow-utf-8` and gets `vcs.change.count`. A scraper that offers only OpenMetrics, or an old text format, gets underscore-escaped names such as `vcs_change_count`; add `PrometheusText1.0.0` to its `scrape_protocols`.

@@ -14,7 +14,7 @@ GitHub pull request and issue activity exporter — collects PR and issue metric
 - Pushes PR and issue [metrics](docs/metrics.md) via **OTLP** (HTTP or gRPC) as primary output
 - Optional Prometheus `/metrics` bridge for scrape-based setups (disabled by default)
 - Always-on [`/healthz` and `/readyz`](docs/health.md) endpoints for liveness and readiness probes
-- Metrics conform to the [OTel semantic convention registry](registry/) and are validated by [Weaver](https://github.com/open-telemetry/weaver) in CI
+- Metric and attribute names follow the [OTel semantic conventions](https://github.com/open-telemetry/semantic-conventions/tree/v1.45.0) v1.45.0 where they cover what the exporter records: the open PR count `vcs.change.count` with `vcs.owner.name`, `vcs.repository.name`, `vcs.repository.url.full` and `vcs.change.state`, and the `go.*` and `http.client.*` self-telemetry metrics. The rest (PR events and durations, issues, Dependabot alerts, Renovate, the exporter's own metrics) has no convention and keeps `github.*`, `renovate.*` and `github_exporter.*` names, listed with the reason in [Metrics](docs/metrics.md#semantic-conventions). The [registry](registry/) declares all of them and [Weaver](https://github.com/open-telemetry/weaver) validates it, and the emitted telemetry, in CI
 - Four generated [Grafana dashboards](docs/dashboards.md)
 - Optional [self-telemetry](docs/self-telemetry.md): metrics, traces, logs and profiles of the exporter itself
 - Multi-arch Docker image published to [GHCR](https://ghcr.io/gjed/github-activity-exporter) and a [Helm chart](charts/github-activity-exporter/README.md)
@@ -93,7 +93,7 @@ go install github.com/gjed/github-activity-exporter/cmd/github-activity-exporter
 
 ## Backend requirements
 
-Metric names are exported as declared in the registry, for example `github.pr.count`, with no `_total` or unit suffix and no underscore escaping (see [Metric naming](docs/metrics.md#metric-naming)). Your backend must keep the names as sent (OTLP translation strategy `NoTranslation`):
+Metric names are exported as declared in the registry, for example `vcs.change.count`, with no `_total` or unit suffix and no underscore escaping (see [Metric naming](docs/metrics.md#metric-naming)). Your backend must keep the names as sent (OTLP translation strategy `NoTranslation`):
 
 - Prometheus 3.x: UTF-8 metric names (`metric_name_validation_scheme: utf8`, the 3.x default). For OTLP ingestion, run with `--web.enable-otlp-receiver` and set `otlp.translation_strategy: NoTranslation`.
 - Mimir: `-validation.name-validation-scheme=utf8`, `-distributor.otel-translation-strategy=NoTranslation` and `-distributor.otel-metric-suffixes-enabled=false` (per-tenant limits `name_validation_scheme`, `otel_translation_strategy`, `otel_metric_suffixes_enabled`).
