@@ -14,6 +14,7 @@ collection:
   pr_merged_by: false             # default for every target: add github.pr.merged_by to github.pr.merged; see metrics.md
   pr_checks: false                # default for every target: record github.pr.checks, the checks state and mergeability of open PRs; needs more GitHub permissions, see github-permissions.md and metrics.md
   dependabot_alerts: false        # default for every target: record the github.dependabot.* gauges, the open Dependabot alerts of each repo; needs Dependabot alerts read access, see github-permissions.md and metrics.md
+  repo_metadata: false            # default for every target: record the github.repo.* gauges, the stars, forks, watchers, disk usage, languages and flags of each repo; needs no extra permission, see metrics.md
 export:
   interval: 60s                 # OTLP push period, independent of collection_interval; see collection.md
   otlp:
@@ -74,6 +75,7 @@ targets:
       pr_merged_by: false         # overrides the top-level collection.pr_merged_by for this target
       pr_checks: false            # overrides the top-level collection.pr_checks for this target
       dependabot_alerts: false    # overrides the top-level collection.dependabot_alerts for this target
+      repo_metadata: false        # overrides the top-level collection.repo_metadata for this target
 ```
 
 Quote logins that contain brackets in flow lists: `authors: ["renovate[bot]"]`. Unquoted, YAML reads `[bot]` as a nested list.

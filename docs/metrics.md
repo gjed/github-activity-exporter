@@ -21,6 +21,12 @@ All metric names and attributes are defined in the OTel registry at [`registry/`
 | `github.dependabot.alerts.enabled`          | Gauge         | 1 if the repo has Dependabot alerts on and readable  |
 | `github.issue.count`                        | UpDownCounter | Issue count by repo, state, and label                |
 | `github.issue.age`                          | Gauge         | Age in seconds of the oldest open issue per repo     |
+| `github.repo.stars`                         | Gauge         | Stars per repo                                       |
+| `github.repo.forks`                         | Gauge         | Forks per repo                                       |
+| `github.repo.watchers`                      | Gauge         | Watchers (subscribers) per repo                      |
+| `github.repo.disk.usage`                    | Gauge         | Disk space per repo in bytes                         |
+| `github.repo.language.size`                 | Gauge         | Bytes per language, the 10 largest of each repo      |
+| `github.repo.info`                          | Gauge         | 1 per repo, by visibility, archived and template     |
 | `renovate.dashboard.queue`                  | Gauge         | Renovate dashboard PRs by queue state                |
 | `github_exporter.scrape.duration`           | Histogram     | Collection cycle duration in seconds                 |
 | `github_exporter.scrape.overruns`           | Counter       | Cycles longer than `collection_interval`             |
@@ -147,6 +153,38 @@ The measurement is the `zextras` org's 3,097 open alerts: 136 critical, 1,198 hi
 
 The exporter reads the alerts through the same batched GraphQL query as the issue counts, `graphql_batch_size` repos per request, and a repo with more than 100 open alerts continues on its own with 100 per request (see [Collection](collection.md)).
 
+## Repository metadata
+
+`collection.repo_metadata: true` (top level for every target, or per target under `targets[].collection`) records the stars, forks, watchers, disk usage, languages and flags of every repo of the target. It is off by default; with it off no `github.repo.*` metric or attribute exists and the exporter reads none of these fields. It needs no permission beyond the Metadata read every target requires (see [GitHub permissions](github-permissions.md)).
+
+| Metric                      | Series                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `github.repo.stars`         | One per repo: the stars (`{star}`)                                                                      |
+| `github.repo.forks`         | One per repo: the forks (`{fork}`)                                                                      |
+| `github.repo.watchers`      | One per repo: the users watching it (`{watcher}`)                                                       |
+| `github.repo.disk.usage`    | One per repo: bytes (`By`), GitHub's `diskUsage` in KB × 1024; none for a repo GitHub reports null for  |
+| `github.repo.language.size` | One per repo and language among its 10 largest by size: bytes (`By`)                                    |
+| `github.repo.info`          | One per repo, value 1, with `github.repo.visibility`, `github.repo.archived` and `github.repo.template` |
+
+- `github.repo.watchers` is GraphQL's `watchers.totalCount`, the subscribers of the repo. The REST `watchers_count` is a copy of the star count, so it is not used: on a private repo with no star and one subscriber, REST says 0 and the gauge 1.
+- `github.repo.language` is the language name as GitHub's language list shows it (`Go`, `Go Template`, `Open Policy Agent`). A repo with no detected language has no `github.repo.language.size` series.
+- `github.repo.visibility`: `public`, `private` or `internal`. A value GitHub adds later is reported as `private`.
+- `github.repo.archived` and `github.repo.template` are booleans (`"true"` or `"false"` as labels). Discovery skips forks, and archived repos unless `include_archived` is set, so the other flags xrstf/github_exporter exports (fork, mirror, locked, disabled) would be constant and are left out.
+
+```promql
+sum by ("vcs.repository.name") (last_over_time({"github.repo.language.size", "github.repo.language"="Go"}[10m]))
+```
+
+The info gauge filters the others by joining on the repo, for example the stars of the public repos:
+
+```promql
+last_over_time({"github.repo.stars"}[10m]) * on ("exporter.target", "vcs.owner.name", "vcs.repository.name") group_left () last_over_time({"github.repo.info", "github.repo.visibility"="public"}[10m])
+```
+
+**Refresh.** Every cycle reads every repo again and exports the values of the latest cycle: a star count is at most one `collection_interval` old. The values change slowly, but reading them costs 1 GraphQL point per batch of repos, so the exporter keeps no cache (see [Collection](collection.md)). A repo that leaves discovery has no `github.repo.*` series from the next cycle, and so has a repo whose read fails, which counts in `github_exporter.api.errors` as for the other collectors. A language that leaves a repo's 10 largest stops being reported the same way.
+
+**Cardinality.** A repo has up to 5 series (`stars`, `forks`, `watchers`, `disk.usage`, `info`) and up to 10 `github.repo.language.size` series. A repo whose visibility, archived or template flag changes starts a new `github.repo.info` series and the old one ages out in the backend. The OpenTelemetry SDK allows 2,000 attribute sets per instrument, counted across all targets of the process, past which every new set goes to one `otel.metric.overflow="true"` series with no target, org or repo: the five per-repo gauges pass it at 2,000 repos collected by all targets together, and `github.repo.language.size` at 200 repos with 10 languages each. Measured on the user account `gjed` (31 repos): 31 series of each per-repo gauge and 75 language series, 230 in all, at most 8 languages in a repo. Watch the active series of your backend after enabling the setting.
+
 ## Semantic conventions
 
 The registry follows the [OpenTelemetry semantic conventions](https://github.com/open-telemetry/semantic-conventions/tree/v1.45.0/model/vcs) v1.45.0, pinned in [`registry/manifest.yaml`](../registry/manifest.yaml), where they cover what the exporter records, and keeps project names where they do not. The `vcs.*` conventions are `release_candidate` in that version, so weaver live-check reports them as not stable.
@@ -175,6 +213,7 @@ These stay project names, because v1.45.0 has no equivalent:
 | `github.pr.lines.added`, `github.pr.lines.removed`                                  | `vcs.ref.lines_delta` is per open branch against trunk, not per merged PR |
 | `github.pr.review_status`, `github.pr.open.by_age`, `github.pr.checks`              | no equivalent                                                             |
 | `github.issue.*`, `github.dependabot.*`, `renovate.*`, `github_exporter.*`          | no issue, alert, Renovate or exporter conventions                         |
+| `github.repo.*`                                                                     | v1.45.0 has no stars, forks, watchers, disk usage, language or visibility |
 
 The per-PR `vcs.change.duration`, `vcs.change.time_to_merge` and `vcs.change.time_to_approval` need `vcs.ref.head.name`, so they are one series per PR; they are not recorded.
 
