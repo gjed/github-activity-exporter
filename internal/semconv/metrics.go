@@ -71,6 +71,30 @@ const (
 	// Number of open pull requests grouped by review status.
 	// Instrument: gauge, Unit: {pr}, Stability: development
 	MetricGitHubPrReviewStatus = "github.pr.review_status"
+// MetricGitHubRepoDiskUsage is the metric name for github.repo.disk.usage.
+	// Disk space the repository takes on GitHub, in bytes.
+	// Instrument: gauge, Unit: By, Stability: development
+	MetricGitHubRepoDiskUsage = "github.repo.disk.usage"
+// MetricGitHubRepoForks is the metric name for github.repo.forks.
+	// Number of forks of the repository.
+	// Instrument: gauge, Unit: {fork}, Stability: development
+	MetricGitHubRepoForks = "github.repo.forks"
+// MetricGitHubRepoInfo is the metric name for github.repo.info.
+	// Always 1; its attributes describe the repository.
+	// Instrument: gauge, Unit: 1, Stability: development
+	MetricGitHubRepoInfo = "github.repo.info"
+// MetricGitHubRepoLanguageSize is the metric name for github.repo.language.size.
+	// Bytes of code of one programming language in the repository.
+	// Instrument: gauge, Unit: By, Stability: development
+	MetricGitHubRepoLanguageSize = "github.repo.language.size"
+// MetricGitHubRepoStars is the metric name for github.repo.stars.
+	// Number of stars of the repository.
+	// Instrument: gauge, Unit: {star}, Stability: development
+	MetricGitHubRepoStars = "github.repo.stars"
+// MetricGitHubRepoWatchers is the metric name for github.repo.watchers.
+	// Number of users watching the repository.
+	// Instrument: gauge, Unit: {watcher}, Stability: development
+	MetricGitHubRepoWatchers = "github.repo.watchers"
 // MetricGitHubExporterApiErrors is the metric name for github_exporter.api.errors.
 	// Number of GitHub API errors encountered during collection.
 	// Instrument: counter, Unit: {error}, Stability: development
@@ -140,6 +164,12 @@ var Metrics = []MetricDef{
 	{Name: MetricGitHubPrMerged, Instrument: "counter", Unit: "{pr}"},
 	{Name: MetricGitHubPrOpenByAge, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricGitHubPrReviewStatus, Instrument: "gauge", Unit: "{pr}"},
+	{Name: MetricGitHubRepoDiskUsage, Instrument: "gauge", Unit: "By"},
+	{Name: MetricGitHubRepoForks, Instrument: "gauge", Unit: "{fork}"},
+	{Name: MetricGitHubRepoInfo, Instrument: "gauge", Unit: "1"},
+	{Name: MetricGitHubRepoLanguageSize, Instrument: "gauge", Unit: "By"},
+	{Name: MetricGitHubRepoStars, Instrument: "gauge", Unit: "{star}"},
+	{Name: MetricGitHubRepoWatchers, Instrument: "gauge", Unit: "{watcher}"},
 	{Name: MetricGitHubExporterApiErrors, Instrument: "counter", Unit: "{error}"},
 	{Name: MetricGitHubExporterApiRateLimitRemaining, Instrument: "gauge", Unit: "{request}"},
 	{Name: MetricGitHubExporterApiRateLimitReset, Instrument: "gauge", Unit: "s"},

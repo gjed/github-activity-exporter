@@ -440,6 +440,148 @@ metrics:
       - ref: vcs.repository.name
         requirement_level: required
 
+  # ── GitHub Repository Metadata Metrics ─────────────────────────────────────
+
+  - name: github.repo.stars
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.repo.stars
+        type: gauge
+    unit: "{star}"
+    stability: development
+    requirement_level: opt_in
+    brief: Number of stars of the repository.
+    note: >
+      Recorded only when the target sets collection.repo_metadata, once per
+      repo collected in the cycle (GraphQL stargazerCount).
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+
+  - name: github.repo.forks
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.repo.forks
+        type: gauge
+    unit: "{fork}"
+    stability: development
+    requirement_level: opt_in
+    brief: Number of forks of the repository.
+    note: >
+      Recorded only when the target sets collection.repo_metadata, once per
+      repo collected in the cycle (GraphQL forkCount).
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+
+  - name: github.repo.watchers
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.repo.watchers
+        type: gauge
+    unit: "{watcher}"
+    stability: development
+    requirement_level: opt_in
+    brief: Number of users watching the repository.
+    note: >
+      Recorded only when the target sets collection.repo_metadata, once per
+      repo collected in the cycle. It is the GraphQL watchers.totalCount, the
+      subscribers of the repository; the REST watchers_count is a copy of the
+      star count.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+
+  - name: github.repo.disk.usage
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.repo.disk.usage
+        type: gauge
+    unit: By
+    stability: development
+    requirement_level: opt_in
+    brief: Disk space the repository takes on GitHub, in bytes.
+    note: >
+      Recorded only when the target sets collection.repo_metadata, once per
+      repo collected in the cycle (GraphQL diskUsage, which is in kilobytes,
+      multiplied by 1024). A repo whose diskUsage GitHub answers null has no
+      data point.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+
+  - name: github.repo.language.size
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.repo.language.size
+        type: gauge
+    unit: By
+    stability: development
+    requirement_level: opt_in
+    brief: Bytes of code of one programming language in the repository.
+    note: >
+      Recorded only when the target sets collection.repo_metadata, for the 10
+      languages of each repo with the most bytes. A repo with no detected
+      language has no data point.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: github.repo.language
+        requirement_level: required
+
+  - name: github.repo.info
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.repo.info
+        type: gauge
+    unit: "1"
+    stability: development
+    requirement_level: opt_in
+    brief: Always 1; its attributes describe the repository.
+    note: >
+      Recorded only when the target sets collection.repo_metadata, once per
+      repo collected in the cycle, so dashboards can filter repos by
+      visibility, archived and template state.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: github.repo.visibility
+        requirement_level: required
+      - ref: github.repo.archived
+        requirement_level: required
+      - ref: github.repo.template
+        requirement_level: required
+
   # ── Renovate Dashboard Metrics ─────────────────────────────────────────────
 
   - name: renovate.dashboard.queue

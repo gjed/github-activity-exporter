@@ -59,6 +59,10 @@ attributes:
           value: "dependabot"
           stability: development
           brief: Dependabot alert collector.
+        - id: repo_metadata
+          value: "repo_metadata"
+          stability: development
+          brief: Repository metadata collector.
     stability: development
     brief: Collector a span belongs to.
     examples: ["pr", "issue"]

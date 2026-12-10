@@ -90,6 +90,22 @@ const (
 	// Current state of the pull request.
 	// Stability: development
 	AttrGitHubPrState = "github.pr.state"
+// AttrGitHubRepoArchived is the key for the github.repo.archived attribute.
+	// Whether the repository is archived.
+	// Stability: development
+	AttrGitHubRepoArchived = "github.repo.archived"
+// AttrGitHubRepoLanguage is the key for the github.repo.language attribute.
+	// Name of a programming language GitHub detected in the repository.
+	// Stability: development
+	AttrGitHubRepoLanguage = "github.repo.language"
+// AttrGitHubRepoTemplate is the key for the github.repo.template attribute.
+	// Whether the repository is a template repository.
+	// Stability: development
+	AttrGitHubRepoTemplate = "github.repo.template"
+// AttrGitHubRepoVisibility is the key for the github.repo.visibility attribute.
+	// Visibility of the repository.
+	// Stability: development
+	AttrGitHubRepoVisibility = "github.repo.visibility"
 // AttrRenovateDashboardSection is the key for the renovate.dashboard.section attribute.
 	// Section within the Renovate dependency dashboard issue.
 	// Stability: development
@@ -256,6 +272,19 @@ AttrGitHubPrStateMerged = "merged"
 
 
 
+
+
+
+
+
+
+// Values for github.repo.visibility
+AttrGitHubRepoVisibilityPublic = "public"
+AttrGitHubRepoVisibilityPrivate = "private"
+AttrGitHubRepoVisibilityInternal = "internal"
+
+
+
 // Values for renovate.dashboard.section
 AttrRenovateDashboardSectionAwaitingSchedule = "awaiting-schedule"
 AttrRenovateDashboardSectionRateLimited = "rate-limited"
@@ -273,6 +302,7 @@ AttrGitHubExporterCollectorPr = "pr"
 AttrGitHubExporterCollectorIssue = "issue"
 AttrGitHubExporterCollectorDashboard = "dashboard"
 AttrGitHubExporterCollectorDependabot = "dependabot"
+AttrGitHubExporterCollectorRepoMetadata = "repo_metadata"
 
 
 
@@ -433,6 +463,15 @@ func AttrGitHubPrStateValues() []string {
 	}
 }
 
+// AttrGitHubRepoVisibilityValues returns every github.repo.visibility value.
+func AttrGitHubRepoVisibilityValues() []string {
+	return []string{
+		"public",
+		"private",
+		"internal",
+	}
+}
+
 // AttrRenovateDashboardSectionValues returns every renovate.dashboard.section value.
 func AttrRenovateDashboardSectionValues() []string {
 	return []string{
@@ -450,6 +489,7 @@ func AttrGitHubExporterCollectorValues() []string {
 		"issue",
 		"dashboard",
 		"dependabot",
+		"repo_metadata",
 	}
 }
 
