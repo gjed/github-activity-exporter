@@ -741,6 +741,56 @@ func TestLoad(t *testing.T) {
 			errContains: "collection.repo_metadata",
 		},
 		{
+			name: "collection.milestones defaults to false",
+			file: "testdata/pat_token.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if cfg.Targets[0].Milestones() {
+					t.Error("Milestones() = true, want false")
+				}
+			},
+		},
+		{
+			name: "collection.milestones global default and target override",
+			file: "testdata/milestones.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				want := map[string]bool{"inherits": true, "override": false}
+				for _, tg := range cfg.Targets {
+					if got := tg.Milestones(); got != want[tg.Name] {
+						t.Errorf("target %q: Milestones() = %v, want %v", tg.Name, got, want[tg.Name])
+					}
+					if tg.DependabotAlerts() || tg.RepoMetadata() || tg.PRChecks() {
+						t.Errorf("target %q: DependabotAlerts(), RepoMetadata() or PRChecks() = true, want false", tg.Name)
+					}
+				}
+			},
+		},
+		{
+			name:    "collection.milestones from env",
+			file:    "testdata/pat_token.yaml",
+			envVars: map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_MILESTONES": "true"},
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if !cfg.Targets[0].Milestones() {
+					t.Error("Milestones() = false, want true")
+				}
+			},
+		},
+		{
+			name:        "collection.milestones non-boolean is error",
+			file:        "testdata/milestones_bad.yaml",
+			wantErr:     true,
+			errContains: "milestones",
+		},
+		{
+			name:        "top-level collection.milestones non-boolean in env is error",
+			file:        "testdata/pat_token.yaml",
+			envVars:     map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_MILESTONES": "maybe"},
+			wantErr:     true,
+			errContains: "collection.milestones",
+		},
+		{
 			name: "telemetry defaults",
 			file: "testdata/pat_token.yaml",
 			check: func(t *testing.T, cfg *config.Config) {

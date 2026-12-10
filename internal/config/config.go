@@ -128,6 +128,9 @@ type Collection struct {
 	// RepoMetadata is the default of TargetCollection.RepoMetadata. Defaults
 	// to false.
 	RepoMetadata bool `mapstructure:"repo_metadata"`
+	// Milestones is the default of TargetCollection.Milestones. Defaults to
+	// false.
+	Milestones bool `mapstructure:"milestones"`
 }
 
 // TargetCollection holds the collection settings of one target.
@@ -157,6 +160,10 @@ type TargetCollection struct {
 	// disk usage, languages and flags for the github.repo.* gauges. nil in
 	// the file; Load sets it to the top-level collection.repo_metadata.
 	RepoMetadata *bool `mapstructure:"repo_metadata"`
+	// Milestones makes the target read each repo's open and recently closed
+	// milestones for the github.milestone.* gauges. nil in the file; Load sets
+	// it to the top-level collection.milestones.
+	Milestones *bool `mapstructure:"milestones"`
 }
 
 // DefaultConcurrency is the collection concurrency when neither the top
@@ -235,6 +242,12 @@ func (t Target) DependabotAlerts() bool {
 // always sets it.
 func (t Target) RepoMetadata() bool {
 	return t.Collection.RepoMetadata != nil && *t.Collection.RepoMetadata
+}
+
+// Milestones returns Collection.Milestones, or false when unset. Load always
+// sets it.
+func (t Target) Milestones() bool {
+	return t.Collection.Milestones != nil && *t.Collection.Milestones
 }
 
 // BatchSize returns GraphQLBatchSize, or DefaultGraphQLBatchSize when unset.
@@ -345,6 +358,7 @@ func Load(path string) (*Config, error) {
 	v.SetDefault("collection.pr_checks", false)
 	v.SetDefault("collection.dependabot_alerts", false)
 	v.SetDefault("collection.repo_metadata", false)
+	v.SetDefault("collection.milestones", false)
 	v.SetDefault("export.interval", "60s")
 	v.SetDefault("export.otlp.protocol", "http")
 	v.SetDefault("export.prometheus.listen_address", ":9090")
@@ -419,6 +433,10 @@ func Load(path string) (*Config, error) {
 		if cfg.Targets[i].Collection.RepoMetadata == nil {
 			b := cfg.Collection.RepoMetadata
 			cfg.Targets[i].Collection.RepoMetadata = &b
+		}
+		if cfg.Targets[i].Collection.Milestones == nil {
+			b := cfg.Collection.Milestones
+			cfg.Targets[i].Collection.Milestones = &b
 		}
 	}
 
