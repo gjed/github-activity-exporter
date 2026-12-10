@@ -69,7 +69,7 @@ Each repo of a batch SHALL be addressed by an alias generated from its position 
 #### Scenario: Name that is not a valid alias
 
 - **WHEN** a repo is named `.github` or `my-repo.v2`
-- **THEN** it is collected in a batch and its series carry `github.repo` set to that name
+- **THEN** it is collected in a batch and its series carry `vcs.repository.name` set to that name
 
 ### Requirement: Rate-limit state from batched queries
 

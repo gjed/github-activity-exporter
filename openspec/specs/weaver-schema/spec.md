@@ -22,12 +22,12 @@ The system SHALL contain a `registry/` directory at the repository root with a v
 
 ### Requirement: Metric schema covers all emitted metrics
 
-The registry SHALL define every metric emitted by the exporter: name, instrument type (gauge/counter/histogram/updowncounter), unit, brief description, signal `requirement_level`, and all attributes with their types and requirement levels. Every metric SHALL declare an `attributes:` block listing exactly the attributes the code attaches to it. The registry SHALL declare the resource attributes the exporter sets. A metric defined by the OTel semantic conventions that the registry depends on SHALL be declared by importing it from that dependency and refining it, not by redefining it; the refinement SHALL remove any attribute the exporter never attaches.
+The registry SHALL define every metric emitted by the exporter: name, instrument type (gauge/counter/histogram/updowncounter), unit, brief description, signal `requirement_level`, and all attributes with their types and requirement levels. Every metric SHALL declare an `attributes:` block listing exactly the attributes the code attaches to it. The registry SHALL declare the resource attributes the exporter sets. A metric defined by the OTel semantic conventions that the registry depends on SHALL be declared by importing it from that dependency and refining it, not by redefining it; the refinement SHALL remove any attribute the exporter never attaches. The exception is `vcs.change.count`, which the registry declares itself with the OTel name, instrument and unit: a live-check of the imported metric rejects the attributes the exporter adds and expects its `vcs.repository` entity on the resource.
 
 #### Scenario: All metric names present in registry
 
 - **WHEN** the registry is resolved
-- **THEN** it contains definitions for: `github.pr.count`, `github.pr.age`, `github.pr.close.duration`, `github.pr.automerged`, `github.pr.created`, `github.pr.merged`, `github.pr.closed`, `github.issue.count`, `github.issue.age`, `renovate.dashboard.queue`, `github_exporter.scrape.duration`, `github_exporter.api.errors`, `github_exporter.otlp.errors`, `github_exporter.api.rate_limit.remaining`, `github_exporter.api.rate_limit.reset`
+- **THEN** it contains definitions for: `vcs.change.count`, `github.pr.age`, `github.pr.close.duration`, `github.pr.automerged`, `github.pr.created`, `github.pr.merged`, `github.pr.closed`, `github.issue.count`, `github.issue.age`, `renovate.dashboard.queue`, `github_exporter.scrape.duration`, `github_exporter.api.errors`, `github_exporter.otlp.errors`, `github_exporter.api.rate_limit.remaining`, `github_exporter.api.rate_limit.reset`
 
 #### Scenario: Self-telemetry metrics imported from OTel semantic conventions
 
@@ -264,8 +264,8 @@ Every registry metric SHALL declare its Prometheus exposure as `annotations.prom
 
 #### Scenario: Prometheus name derivable from the registry
 
-- **WHEN** a registry metric is named `github.pr.count`
-- **THEN** its Prometheus-facing name is `github.pr.count`, and a registry histogram named `github_exporter.scrape.duration` is exposed as the family `github_exporter.scrape.duration` with samples `github_exporter.scrape.duration_bucket`, `_sum` and `_count`
+- **WHEN** a registry metric is named `vcs.change.count`
+- **THEN** its Prometheus-facing name is `vcs.change.count`, and a registry histogram named `github_exporter.scrape.duration` is exposed as the family `github_exporter.scrape.duration` with samples `github_exporter.scrape.duration_bucket`, `_sum` and `_count`
 
 ### Requirement: Prometheus exposition verified by live-check
 
@@ -339,7 +339,7 @@ The Renovate dashboard SHALL show the Renovate bot's PR flow (created, merged, c
 
 ### Requirement: PR dashboard
 
-The PR dashboard SHALL break PR flow (created, merged, closed per hour, open PRs), size (lines added and removed p50/p90), close duration p50/p90 and the automerge ratio down by `github.pr.author` and by `github.org`/`github.repo`. Its by-author panels SHALL drop series without `github.pr.author`.
+The PR dashboard SHALL break PR flow (created, merged, closed per hour, open PRs), size (lines added and removed p50/p90), close duration p50/p90 and the automerge ratio down by `github.pr.author` and by `vcs.owner.name`/`vcs.repository.name`. Its by-author panels SHALL drop series without `github.pr.author`.
 
 #### Scenario: Per-author breakdown
 
@@ -396,3 +396,26 @@ The `scope` variable SHALL be a multi-select, All by default with the value `.*`
 
 - **WHEN** the user follows the link of the row of repo `acme/web` with `github_host` set to `github.example.com`
 - **THEN** the browser opens `https://github.example.com/acme/web/security/dependabot`
+
+### Requirement: Repository identity uses the OTel vcs attributes
+
+The registry SHALL name the owner and the repository of every product metric and exporter span with `vcs.owner.name` and `vcs.repository.name` (the repository name without the owner), referenced from the pinned OTel semantic conventions dependency and never redefined in `registry/`. It SHALL NOT define `github.org` or `github.repo`.
+
+#### Scenario: Attributes come from the dependency
+
+- **WHEN** the registry is resolved
+- **THEN** `vcs.owner.name`, `vcs.repository.name`, `vcs.repository.url.full` and `vcs.change.state` carry the provenance of the OTel dependency, and no file in `registry/` defines an attribute with those keys, `github.org` or `github.repo`
+
+#### Scenario: Open PR count keeps the semantic convention shape
+
+- **WHEN** the registry is resolved
+- **THEN** `vcs.change.count` is an updowncounter with unit `{change}`, declares `vcs.change.state`, `vcs.owner.name`, `vcs.repository.name` and `vcs.repository.url.full` by reference to the OTel dependency, plus `exporter.target`, `github.pr.label` and `github.pr.author`
+
+### Requirement: Constants for the OTel vcs names
+
+`internal/semconv` SHALL have constants for `vcs.owner.name`, `vcs.repository.name`, `vcs.repository.url.full`, `vcs.change.state` and `vcs.change.count`, generated from the pinned registry, and the code SHALL use them instead of key strings.
+
+#### Scenario: Generated constants
+
+- **WHEN** `make generate` runs
+- **THEN** `internal/semconv` has those constants and a second run changes nothing

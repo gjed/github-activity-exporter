@@ -316,7 +316,7 @@ With traces active, the system SHALL record one root span `github_exporter.cycle
 
 ### Requirement: Worker pool unit spans
 
-With traces active, the system SHALL record one span per started unit of the target's worker pool, as a child of its collector span whatever goroutine runs it: `github_exporter.repo` (`github.org`, `github.repo`) per PR or issue title-filter repo, `github_exporter.batch` (`github_exporter.batch.size`, `github_exporter.failed_repos`) per GraphQL batch. A failed unit SHALL have status `Error` and `error.type`; a unit that never starts, no span.
+With traces active, the system SHALL record one span per started unit of the target's worker pool, as a child of its collector span whatever goroutine runs it: `github_exporter.repo` (`vcs.owner.name`, `vcs.repository.name`) per PR or issue title-filter repo, `github_exporter.batch` (`github_exporter.batch.size`, `github_exporter.failed_repos`) per GraphQL batch. A failed unit SHALL have status `Error` and `error.type`; a unit that never starts, no span.
 
 #### Scenario: Concurrent units stay in the cycle trace
 
@@ -446,12 +446,12 @@ A record logged inside a span SHALL carry that span's trace and span IDs: as the
 
 ### Requirement: Log attribute keys
 
-A log attribute naming something the registry has an attribute for SHALL use the registry name: `exporter.target`, `github.org`, `github.repo`, `github.api.rate_limit.resource`. The keys are the same on stdout and OTLP in every mode.
+A log attribute naming something the registry has an attribute for SHALL use the registry name: `exporter.target`, `vcs.owner.name`, `vcs.repository.name`, `github.api.rate_limit.resource`. The keys are the same on stdout and OTLP in every mode.
 
 #### Scenario: Failed repo keys
 
 - **WHEN** the issue collector fails for repo `acme/api` of target `prod`
-- **THEN** the record has `exporter.target=prod`, `github.org=acme` and `github.repo=api`, and no `target` or `repo` key
+- **THEN** the record has `exporter.target=prod`, `vcs.owner.name=acme` and `vcs.repository.name=api`, and no `target` or `repo` key
 
 ### Requirement: No credentials in logs
 
