@@ -125,6 +125,9 @@ type Collection struct {
 	// DependabotAlerts is the default of TargetCollection.DependabotAlerts.
 	// Defaults to false.
 	DependabotAlerts bool `mapstructure:"dependabot_alerts"`
+	// RepoMetadata is the default of TargetCollection.RepoMetadata. Defaults
+	// to false.
+	RepoMetadata bool `mapstructure:"repo_metadata"`
 }
 
 // TargetCollection holds the collection settings of one target.
@@ -150,6 +153,10 @@ type TargetCollection struct {
 	// alerts for the github.dependabot.* gauges. nil in the file; Load sets
 	// it to the top-level collection.dependabot_alerts.
 	DependabotAlerts *bool `mapstructure:"dependabot_alerts"`
+	// RepoMetadata makes the target read each repo's stars, forks, watchers,
+	// disk usage, languages and flags for the github.repo.* gauges. nil in
+	// the file; Load sets it to the top-level collection.repo_metadata.
+	RepoMetadata *bool `mapstructure:"repo_metadata"`
 }
 
 // DefaultConcurrency is the collection concurrency when neither the top
@@ -222,6 +229,12 @@ func (t Target) PRChecks() bool {
 // Load always sets it.
 func (t Target) DependabotAlerts() bool {
 	return t.Collection.DependabotAlerts != nil && *t.Collection.DependabotAlerts
+}
+
+// RepoMetadata returns Collection.RepoMetadata, or false when unset. Load
+// always sets it.
+func (t Target) RepoMetadata() bool {
+	return t.Collection.RepoMetadata != nil && *t.Collection.RepoMetadata
 }
 
 // BatchSize returns GraphQLBatchSize, or DefaultGraphQLBatchSize when unset.
@@ -331,6 +344,7 @@ func Load(path string) (*Config, error) {
 	v.SetDefault("collection.pr_merged_by", false)
 	v.SetDefault("collection.pr_checks", false)
 	v.SetDefault("collection.dependabot_alerts", false)
+	v.SetDefault("collection.repo_metadata", false)
 	v.SetDefault("export.interval", "60s")
 	v.SetDefault("export.otlp.protocol", "http")
 	v.SetDefault("export.prometheus.listen_address", ":9090")
@@ -401,6 +415,10 @@ func Load(path string) (*Config, error) {
 		if cfg.Targets[i].Collection.DependabotAlerts == nil {
 			b := cfg.Collection.DependabotAlerts
 			cfg.Targets[i].Collection.DependabotAlerts = &b
+		}
+		if cfg.Targets[i].Collection.RepoMetadata == nil {
+			b := cfg.Collection.RepoMetadata
+			cfg.Targets[i].Collection.RepoMetadata = &b
 		}
 	}
 

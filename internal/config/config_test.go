@@ -691,6 +691,56 @@ func TestLoad(t *testing.T) {
 			errContains: "collection.dependabot_alerts",
 		},
 		{
+			name: "collection.repo_metadata defaults to false",
+			file: "testdata/pat_token.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if cfg.Targets[0].RepoMetadata() {
+					t.Error("RepoMetadata() = true, want false")
+				}
+			},
+		},
+		{
+			name: "collection.repo_metadata global default and target override",
+			file: "testdata/repo_metadata.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				want := map[string]bool{"inherits": true, "override": false}
+				for _, tg := range cfg.Targets {
+					if got := tg.RepoMetadata(); got != want[tg.Name] {
+						t.Errorf("target %q: RepoMetadata() = %v, want %v", tg.Name, got, want[tg.Name])
+					}
+					if tg.DependabotAlerts() || tg.PRChecks() {
+						t.Errorf("target %q: DependabotAlerts() or PRChecks() = true, want false", tg.Name)
+					}
+				}
+			},
+		},
+		{
+			name:    "collection.repo_metadata from env",
+			file:    "testdata/pat_token.yaml",
+			envVars: map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_REPO_METADATA": "true"},
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if !cfg.Targets[0].RepoMetadata() {
+					t.Error("RepoMetadata() = false, want true")
+				}
+			},
+		},
+		{
+			name:        "collection.repo_metadata non-boolean is error",
+			file:        "testdata/repo_metadata_bad.yaml",
+			wantErr:     true,
+			errContains: "repo_metadata",
+		},
+		{
+			name:        "top-level collection.repo_metadata non-boolean in env is error",
+			file:        "testdata/pat_token.yaml",
+			envVars:     map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_REPO_METADATA": "maybe"},
+			wantErr:     true,
+			errContains: "collection.repo_metadata",
+		},
+		{
 			name: "telemetry defaults",
 			file: "testdata/pat_token.yaml",
 			check: func(t *testing.T, cfg *config.Config) {
