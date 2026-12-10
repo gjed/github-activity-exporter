@@ -63,6 +63,10 @@ attributes:
           value: "repo_metadata"
           stability: development
           brief: Repository metadata collector.
+        - id: milestones
+          value: "milestones"
+          stability: development
+          brief: Milestone collector.
     stability: development
     brief: Collector a span belongs to.
     examples: ["pr", "issue"]

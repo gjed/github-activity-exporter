@@ -58,6 +58,22 @@ const (
 	// Current state of the GitHub issue.
 	// Stability: development
 	AttrGitHubIssueState = "github.issue.state"
+// AttrGitHubMilestoneItemKind is the key for the github.milestone.item.kind attribute.
+	// Whether a milestone item is an issue or a pull request.
+	// Stability: development
+	AttrGitHubMilestoneItemKind = "github.milestone.item.kind"
+// AttrGitHubMilestoneItemState is the key for the github.milestone.item.state attribute.
+	// State of a milestone item.
+	// Stability: development
+	AttrGitHubMilestoneItemState = "github.milestone.item.state"
+// AttrGitHubMilestoneNumber is the key for the github.milestone.number attribute.
+	// Number of the milestone in its repository.
+	// Stability: development
+	AttrGitHubMilestoneNumber = "github.milestone.number"
+// AttrGitHubMilestoneTitle is the key for the github.milestone.title attribute.
+	// Title of the milestone.
+	// Stability: development
+	AttrGitHubMilestoneTitle = "github.milestone.title"
 // AttrGitHubPrAgeBucket is the key for the github.pr.age_bucket attribute.
 	// Age bucket of an open pull request, from its creation time.
 	// Stability: development
@@ -225,6 +241,23 @@ AttrGitHubIssueStateClosed = "closed"
 
 
 
+// Values for github.milestone.item.kind
+AttrGitHubMilestoneItemKindIssue = "issue"
+AttrGitHubMilestoneItemKindPullRequest = "pull_request"
+
+
+
+// Values for github.milestone.item.state
+AttrGitHubMilestoneItemStateOpen = "open"
+AttrGitHubMilestoneItemStateClosed = "closed"
+AttrGitHubMilestoneItemStateMerged = "merged"
+
+
+
+
+
+
+
 // Values for github.pr.age_bucket
 AttrGitHubPrAgeBucketUnder1d = "<1d"
 AttrGitHubPrAgeBucketD17 = "1-7d"
@@ -303,6 +336,7 @@ AttrGitHubExporterCollectorIssue = "issue"
 AttrGitHubExporterCollectorDashboard = "dashboard"
 AttrGitHubExporterCollectorDependabot = "dependabot"
 AttrGitHubExporterCollectorRepoMetadata = "repo_metadata"
+AttrGitHubExporterCollectorMilestones = "milestones"
 
 
 
@@ -412,6 +446,23 @@ func AttrGitHubIssueStateValues() []string {
 	}
 }
 
+// AttrGitHubMilestoneItemKindValues returns every github.milestone.item.kind value.
+func AttrGitHubMilestoneItemKindValues() []string {
+	return []string{
+		"issue",
+		"pull_request",
+	}
+}
+
+// AttrGitHubMilestoneItemStateValues returns every github.milestone.item.state value.
+func AttrGitHubMilestoneItemStateValues() []string {
+	return []string{
+		"open",
+		"closed",
+		"merged",
+	}
+}
+
 // AttrGitHubPrAgeBucketValues returns every github.pr.age_bucket value.
 func AttrGitHubPrAgeBucketValues() []string {
 	return []string{
@@ -490,6 +541,7 @@ func AttrGitHubExporterCollectorValues() []string {
 		"dashboard",
 		"dependabot",
 		"repo_metadata",
+		"milestones",
 	}
 }
 

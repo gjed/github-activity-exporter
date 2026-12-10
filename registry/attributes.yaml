@@ -323,6 +323,68 @@ attributes:
       github.repo.info.
     examples: [true, false]
 
+  - key: github.milestone.number
+    type: int
+    stability: development
+    brief: Number of the milestone in its repository.
+    note: >
+      Recorded only when the target sets collection.milestones. It is the
+      number in the milestone's URL, which identifies a milestone within a
+      repository for as long as it exists, whatever its title.
+    examples: [1, 12]
+
+  - key: github.milestone.title
+    type: string
+    stability: development
+    brief: Title of the milestone.
+    note: >
+      Recorded only when the target sets collection.milestones. A milestone
+      that is renamed exports new series under the new title.
+    examples: ["v2.0", "2026-Q4"]
+
+  - key: github.milestone.item.kind
+    type:
+      allow_custom_values: false
+      members:
+        - id: issue
+          value: "issue"
+          stability: development
+          brief: An issue assigned to the milestone.
+        - id: pull_request
+          value: "pull_request"
+          stability: development
+          brief: A pull request assigned to the milestone.
+    stability: development
+    brief: Whether a milestone item is an issue or a pull request.
+    note: >
+      Recorded only when the target sets collection.milestones, on
+      github.milestone.items.
+    examples: ["issue", "pull_request"]
+
+  - key: github.milestone.item.state
+    type:
+      allow_custom_values: false
+      members:
+        - id: open
+          value: "open"
+          stability: development
+          brief: The item is open.
+        - id: closed
+          value: "closed"
+          stability: development
+          brief: The item is closed; a pull request closed without merging.
+        - id: merged
+          value: "merged"
+          stability: development
+          brief: The pull request is merged.
+    stability: development
+    brief: State of a milestone item.
+    note: >
+      Recorded only when the target sets collection.milestones, on
+      github.milestone.items. merged exists for pull requests only; an issue
+      is open or closed.
+    examples: ["open", "closed", "merged"]
+
   - key: github.issue.state
     type:
       allow_custom_values: false
