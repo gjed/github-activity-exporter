@@ -130,12 +130,12 @@ func TestPRCollector_StateCount(t *testing.T) {
 	}
 
 	rm := collectMetrics(t, reader)
-	dps := findGaugeInt(t, rm, semconv.MetricGitHubPrCount)
+	dps := findGaugeInt(t, rm, semconv.MetricVCSChangeCount)
 
 	// Count "open" state points
 	var openCount int64
 	for _, dp := range dps {
-		if v, ok := dp.Attributes.Value(semconv.AttrGitHubPrState); ok && v.AsString() == "open" {
+		if v, ok := dp.Attributes.Value(semconv.AttrVCSChangeState); ok && v.AsString() == "open" {
 			openCount += dp.Value
 		}
 	}
@@ -143,8 +143,8 @@ func TestPRCollector_StateCount(t *testing.T) {
 		t.Errorf("open PR count = %d, want 2", openCount)
 	}
 	for _, dp := range dps {
-		if v, _ := dp.Attributes.Value(semconv.AttrGitHubPrState); v.AsString() == "closed" || v.AsString() == "merged" {
-			t.Errorf("github.pr.count has a %s data point; want open/draft only", v.AsString())
+		if v, _ := dp.Attributes.Value(semconv.AttrVCSChangeState); v.AsString() == "closed" || v.AsString() == "merged" {
+			t.Errorf("vcs.change.count has a %s data point; want open/draft only", v.AsString())
 		}
 	}
 }
@@ -350,12 +350,12 @@ func TestPRCollector_LabelFilter(t *testing.T) {
 	}
 
 	rm := collectMetrics(t, reader)
-	dps := findGaugeInt(t, rm, semconv.MetricGitHubPrCount)
+	dps := findGaugeInt(t, rm, semconv.MetricVCSChangeCount)
 
 	// Only PR #1 (renovate-labeled) passes the filter.
-	// pr.count emits: (open, ""), (open, "renovate"), (open, "dependencies").
+	// vcs.change.count emits: (open, ""), (open, "renovate"), (open, "dependencies").
 	// The state-only point (no label attribute) should be 1.
-	stateKey := attribute.Key(semconv.AttrGitHubPrState)
+	stateKey := attribute.Key(semconv.AttrVCSChangeState)
 	labelKey := attribute.Key(semconv.AttrGitHubPrLabel)
 	var stateOnlyCount int64
 	for _, dp := range dps {
@@ -493,12 +493,12 @@ func TestPRCollector_OpenScanNoTruncation(t *testing.T) {
 	}
 
 	counts := map[string]int64{}
-	for _, dp := range findGaugeInt(t, collectMetrics(t, reader), semconv.MetricGitHubPrCount) {
-		v, _ := dp.Attributes.Value(semconv.AttrGitHubPrState)
+	for _, dp := range findGaugeInt(t, collectMetrics(t, reader), semconv.MetricVCSChangeCount) {
+		v, _ := dp.Attributes.Value(semconv.AttrVCSChangeState)
 		counts[v.AsString()] += dp.Value
 	}
-	if counts["open"] != 1200 || counts["draft"] != 50 {
-		t.Errorf("github.pr.count = %v, want open=1200 draft=50", counts)
+	if counts["open"] != 1200 || counts["wip"] != 50 {
+		t.Errorf("vcs.change.count = %v, want open=1200 wip=50", counts)
 	}
 	if got := gql.RequestCount("CREATED_AT"); got != 13 {
 		t.Errorf("open scan pages = %d, want 13", got)
@@ -597,7 +597,7 @@ func TestPRCollector_EventCounters(t *testing.T) {
 		t.Errorf("close.duration points = %+v, want one point with count 3", h)
 	}
 	for _, dp := range findGaugeInt(t, rm, semconv.MetricGitHubPrMerged) {
-		for _, key := range []string{semconv.AttrExporterTarget, semconv.AttrGitHubOrg, semconv.AttrGitHubRepo} {
+		for _, key := range []string{semconv.AttrExporterTarget, semconv.AttrVCSOwnerName, semconv.AttrVCSRepositoryName} {
 			if _, ok := dp.Attributes.Value(attribute.Key(key)); !ok {
 				t.Errorf("github.pr.merged point lacks %s", key)
 			}
@@ -660,7 +660,7 @@ func TestPRCollector_FiltersSelect(t *testing.T) {
 				t.Errorf("merged = %d, want %d", got, tc.wantMerged)
 			}
 			var openCount int64
-			for _, dp := range findGaugeInt(t, rm, semconv.MetricGitHubPrCount) {
+			for _, dp := range findGaugeInt(t, rm, semconv.MetricVCSChangeCount) {
 				if _, hasLabel := dp.Attributes.Value(semconv.AttrGitHubPrLabel); !hasLabel {
 					openCount += dp.Value
 				}

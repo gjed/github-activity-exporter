@@ -122,9 +122,9 @@ This issue lists Renovate updates and detected dependencies.
 	// ── Assertions ─────────────────────────────────────────────────────────────
 
 	// PR state counts
-	prCounts := gaugeInt64Map(t, rm, semconv.MetricGitHubPrCount, semconv.AttrGitHubPrState)
+	prCounts := gaugeInt64Map(t, rm, semconv.MetricVCSChangeCount, semconv.AttrVCSChangeState)
 	if prCounts["open"] != 2 {
-		t.Errorf("github.pr.count{state=open} = %d, want 2", prCounts["open"])
+		t.Errorf("vcs.change.count{vcs.change.state=open} = %d, want 2", prCounts["open"])
 	}
 
 	// PR age gauge should exist (oldest open PR is ~48h)

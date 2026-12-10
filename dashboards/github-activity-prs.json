@@ -24,7 +24,7 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.author\") (rate({\"github.pr.created\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.author\") (rate({\"github.pr.created\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
       ],
       "title": "PRs created per hour by author",
       "type": "timeseries"
@@ -39,7 +39,7 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.author\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.author\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
       ],
       "title": "PRs merged per hour by author",
       "type": "timeseries"
@@ -54,7 +54,7 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.author\") (rate({\"github.pr.closed\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.author\") (rate({\"github.pr.closed\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
       ],
       "title": "PRs closed per hour by author",
       "type": "timeseries"
@@ -62,14 +62,14 @@
 
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "description": "Number of open pull requests grouped by state and label.",
+      "description": "The number of open changes (pull requests) in a repository, by state and label.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 9 },
       "id": 5,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.author\") (max by (job, \"exporter.target\", \"github.org\", \"github.pr.author\", \"github.pr.label\", \"github.pr.state\", \"github.repo\") (last_over_time({\"github.pr.count\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.label\"=\"\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.pr.author\") (max by (job, \"exporter.target\", \"github.pr.author\", \"github.pr.label\", \"vcs.change.state\", \"vcs.owner.name\", \"vcs.repository.name\", \"vcs.repository.url.full\") (last_over_time({\"vcs.change.count\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.label\"=\"\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
       ],
       "title": "Open PRs by author",
       "type": "timeseries"
@@ -85,7 +85,7 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.org\", \"github.repo\") (rate({\"github.pr.created\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.org}}/{{github.repo}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.created\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}}", "range": true, "refId": "A" }
       ],
       "title": "PRs created per hour by repo",
       "type": "timeseries"
@@ -100,7 +100,7 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.org\", \"github.repo\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.org}}/{{github.repo}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}}", "range": true, "refId": "A" }
       ],
       "title": "PRs merged per hour by repo",
       "type": "timeseries"
@@ -115,7 +115,7 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.org\", \"github.repo\") (rate({\"github.pr.closed\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{github.org}}/{{github.repo}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.closed\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 3600", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}}", "range": true, "refId": "A" }
       ],
       "title": "PRs closed per hour by repo",
       "type": "timeseries"
@@ -123,14 +123,14 @@
 
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "description": "Number of open pull requests grouped by state and label.",
+      "description": "The number of open changes (pull requests) in a repository, by state and label.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 26 },
       "id": 10,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"github.org\", \"github.repo\") (max by (job, \"exporter.target\", \"github.org\", \"github.pr.author\", \"github.pr.label\", \"github.pr.state\", \"github.repo\") (last_over_time({\"github.pr.count\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.label\"=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.org}}/{{github.repo}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"vcs.owner.name\", \"vcs.repository.name\") (max by (job, \"exporter.target\", \"github.pr.author\", \"github.pr.label\", \"vcs.change.state\", \"vcs.owner.name\", \"vcs.repository.name\", \"vcs.repository.url.full\") (last_over_time({\"vcs.change.count\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.label\"=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}}", "range": true, "refId": "A" }
       ],
       "title": "Open PRs by repo",
       "type": "timeseries"
@@ -146,8 +146,8 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.pr.author\") (rate({\"github.pr.lines.added_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p50", "range": true, "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.pr.author\") (rate({\"github.pr.lines.added_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p90", "range": true, "refId": "B" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.pr.author\") (rate({\"github.pr.lines.added_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p50", "range": true, "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.pr.author\") (rate({\"github.pr.lines.added_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p90", "range": true, "refId": "B" }
       ],
       "title": "PR lines added by author",
       "type": "timeseries"
@@ -161,8 +161,8 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.org\", \"github.repo\") (rate({\"github.pr.lines.added_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.org}}/{{github.repo}} p50", "range": true, "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.org\", \"github.repo\") (rate({\"github.pr.lines.added_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.org}}/{{github.repo}} p90", "range": true, "refId": "B" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.lines.added_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} p50", "range": true, "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.lines.added_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} p90", "range": true, "refId": "B" }
       ],
       "title": "PR lines added by repo",
       "type": "timeseries"
@@ -177,8 +177,8 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.pr.author\") (rate({\"github.pr.lines.removed_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p50", "range": true, "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.pr.author\") (rate({\"github.pr.lines.removed_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p90", "range": true, "refId": "B" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.pr.author\") (rate({\"github.pr.lines.removed_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p50", "range": true, "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.pr.author\") (rate({\"github.pr.lines.removed_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p90", "range": true, "refId": "B" }
       ],
       "title": "PR lines removed by author",
       "type": "timeseries"
@@ -192,8 +192,8 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.org\", \"github.repo\") (rate({\"github.pr.lines.removed_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.org}}/{{github.repo}} p50", "range": true, "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.org\", \"github.repo\") (rate({\"github.pr.lines.removed_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.org}}/{{github.repo}} p90", "range": true, "refId": "B" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.lines.removed_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} p50", "range": true, "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.lines.removed_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} p90", "range": true, "refId": "B" }
       ],
       "title": "PR lines removed by repo",
       "type": "timeseries"
@@ -209,8 +209,8 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.pr.author\") (rate({\"github.pr.close.duration_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p50", "range": true, "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.pr.author\") (rate({\"github.pr.close.duration_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p90", "range": true, "refId": "B" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.pr.author\") (rate({\"github.pr.close.duration_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p50", "range": true, "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.pr.author\") (rate({\"github.pr.close.duration_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.pr.author}} p90", "range": true, "refId": "B" }
       ],
       "title": "PR close duration by author",
       "type": "timeseries"
@@ -224,8 +224,8 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"github.org\", \"github.repo\") (rate({\"github.pr.close.duration_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.org}}/{{github.repo}} p50", "range": true, "refId": "A" },
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"github.org\", \"github.repo\") (rate({\"github.pr.close.duration_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{github.org}}/{{github.repo}} p90", "range": true, "refId": "B" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.5, sum by (le, \"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.close.duration_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} p50", "range": true, "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "histogram_quantile(0.9, sum by (le, \"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.close.duration_bucket\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} p90", "range": true, "refId": "B" }
       ],
       "title": "PR close duration by repo",
       "type": "timeseries"
@@ -239,7 +239,7 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "(sum by (\"github.pr.author\") (rate({\"github.pr.automerged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) / sum by (\"github.pr.author\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval]))) or (sum by (\"github.pr.author\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 0)", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "(sum by (\"github.pr.author\") (rate({\"github.pr.automerged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) / sum by (\"github.pr.author\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval]))) or (sum by (\"github.pr.author\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 0)", "legendFormat": "{{github.pr.author}}", "range": true, "refId": "A" }
       ],
       "title": "Automerge ratio by author",
       "type": "timeseries"
@@ -253,7 +253,7 @@
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
-        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "(sum by (\"github.org\", \"github.repo\") (rate({\"github.pr.automerged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) / sum by (\"github.org\", \"github.repo\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval]))) or (sum by (\"github.org\", \"github.repo\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 0)", "legendFormat": "{{github.org}}/{{github.repo}}", "range": true, "refId": "A" }
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "(sum by (\"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.automerged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) / sum by (\"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval]))) or (sum by (\"vcs.owner.name\", \"vcs.repository.name\") (rate({\"github.pr.merged\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])) * 0)", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}}", "range": true, "refId": "A" }
       ],
       "title": "Automerge ratio by repo",
       "type": "timeseries"
@@ -269,13 +269,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"(.+/)?github-activity-exporter\"}, job)",
+        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"(.+/)?github-activity-exporter\"}, job)",
         "includeAll": true,
         "label": "Job",
         "multi": true,
         "name": "job",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"(.+/)?github-activity-exporter\"}, job)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"(.+/)?github-activity-exporter\"}, job)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,
@@ -285,13 +285,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"$job\"}, exporter.target)",
+        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"$job\"}, exporter.target)",
         "includeAll": true,
         "label": "exporter.target",
         "multi": true,
         "name": "target",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"$job\"}, exporter.target)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"$job\"}, exporter.target)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,
@@ -301,13 +301,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"!=\"\"}, github.org)",
+        "definition": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"!=\"\"}, vcs.owner.name)",
         "includeAll": true,
-        "label": "github.org",
+        "label": "vcs.owner.name",
         "multi": true,
         "name": "org",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"!=\"\"}, github.org)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"!=\"\"}, vcs.owner.name)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,
@@ -317,13 +317,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"!=\"\"}, github.repo)",
+        "definition": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"!=\"\"}, vcs.repository.name)",
         "includeAll": true,
-        "label": "github.repo",
+        "label": "vcs.repository.name",
         "multi": true,
         "name": "repo",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"!=\"\"}, github.repo)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"!=\"\"}, vcs.repository.name)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,
@@ -333,13 +333,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\"}, github.pr.author)",
+        "definition": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\"}, github.pr.author)",
         "includeAll": true,
         "label": "github.pr.author",
         "multi": true,
         "name": "author",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"github.org\"=~\"$org\", \"github.repo\"=~\"$repo\", \"github.pr.author\"!=\"\"}, github.pr.author)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"!=\"\"}, github.pr.author)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,

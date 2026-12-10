@@ -1,18 +1,5 @@
 file_format: definition/2
 attributes:
-  - key: github.org
-    type: string
-    stability: development
-    brief: GitHub organization or user account name.
-    note: Used on all GitHub metrics to identify the org or user being monitored.
-    examples: ["my-org", "acme-corp"]
-
-  - key: github.repo
-    type: string
-    stability: development
-    brief: GitHub repository name (without org prefix).
-    examples: ["github-activity-exporter", "my-app"]
-
   - key: github.pr.state
     type:
       allow_custom_values: false
@@ -50,7 +37,7 @@ attributes:
     note: >
       A GitHub App bot is reported without the "[bot]" suffix of its REST
       login (renovate, not renovate[bot]). Recorded only when the target sets
-      collection.pr_author, on github.pr.count, the PR event counters and the
+      collection.pr_author, on vcs.change.count, the PR event counters and the
       PR size and close duration histograms; one value per distinct author.
       Absent for a PR whose author account was deleted.
     examples: ["octocat", "renovate"]
@@ -420,6 +407,28 @@ attributes:
     examples: ["core", "graphql", "search"]
 
 attribute_groups:
+  - id: github_activity_exporter.repository
+    visibility: public
+    stability: development
+    brief: Repository attributes the exporter takes from the OTel vcs semantic conventions.
+    note: >
+      The exporter sets vcs.owner.name and vcs.repository.name on every product
+      metric, span and per-repo log line, vcs.repository.url.full and
+      vcs.change.state on vcs.change.count. They are not defined here:
+      the group refs them so that templates/go generates their constants from
+      the semantic conventions version pinned in manifest.yaml.
+    attributes:
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: vcs.repository.url.full
+        requirement_level:
+          conditionally_required: On vcs.change.count.
+      - ref: vcs.change.state
+        requirement_level:
+          conditionally_required: On vcs.change.count.
+
   - id: github_activity_exporter.resource
     visibility: public
     stability: development

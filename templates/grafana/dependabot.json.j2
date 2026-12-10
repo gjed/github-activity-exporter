@@ -18,7 +18,7 @@
 {%- set count = "github.dependabot.alert.count" -%}
 {%- set age = "github.dependabot.alert.age" -%}
 {%- set enabled = "github.dependabot.alerts.enabled" -%}
-{%- set repo = ["github.org", "github.repo"] -%}
+{%- set repo = ["vcs.owner.name", "vcs.repository.name"] -%}
 {%- set severity = "github.dependabot.alert.severity" -%}
 {%- set scope = [["github.dependabot.alert.scope", "=~", "$scope"]] -%}
 {%- set critical = [[severity, "=", "critical"]] -%}
@@ -55,9 +55,9 @@
 {%- set every_alert = m.expr(ctx, st, count, "sum", by=repo, matchers=scope, offset=" * 0") -%}
 {%- set critical_by_repo = "(" ~ m.expr(ctx, st, count, "sum", by=repo, matchers=critical + scope) ~ " or " ~ every_alert ~ ")" -%}
 {%- set high_by_repo = "(" ~ m.expr(ctx, st, count, "sum", by=repo, matchers=[[severity, "=", "high"]] + scope) ~ " or " ~ every_alert ~ ")" -%}
-{%- set alerts_url = 'https://${github_host}/${__data.fields["github.org"]}/${__data.fields["github.repo"]}/security/dependabot' -%}
+{%- set alerts_url = 'https://${github_host}/${__data.fields["vcs.owner.name"]}/${__data.fields["vcs.repository.name"]}/security/dependabot' -%}
 {%- set table_overrides = [
-  { "matcher": { "id": "byName", "options": "github.repo" }, "properties": [
+  { "matcher": { "id": "byName", "options": "vcs.repository.name" }, "properties": [
     { "id": "links", "value": [{ "title": "Dependabot alerts", "url": alerts_url, "targetBlank": true }] }
   ] },
   { "matcher": { "id": "byName", "options": "Oldest critical" }, "properties": [
@@ -70,7 +70,7 @@
   { "id": "sortBy", "options": { "fields": {}, "sort": [{ "field": "Value #D", "desc": true }] } },
   { "id": "organize", "options": {
     "excludeByName": { "Time": true, "Value #D": true },
-    "indexByName": { "github.org": 0, "github.repo": 1, "Value #A": 2, "Value #B": 3, "Value #C": 4 },
+    "indexByName": { "vcs.owner.name": 0, "vcs.repository.name": 1, "Value #A": 2, "Value #B": 3, "Value #C": 4 },
     "renameByName": { "Value #A": "Critical", "Value #B": "High", "Value #C": "Oldest critical" }
   } }
 ] -%}
@@ -97,6 +97,6 @@
 {%- endfor %}
 {% call m.tail("GitHub Activity Dependabot", "github-activity-dependabot", ["github", "generated"]) -%}
 {{ m.github_variables(ctx, st) }},
-{{ m.variable("scope", "github.dependabot.alert.scope", '{job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"=~"$repo", "github.dependabot.alert.scope"!=""}', "github.dependabot.alert.scope") }},
+{{ m.variable("scope", "github.dependabot.alert.scope", '{job=~"$job", "exporter.target"=~"$target", "vcs.owner.name"=~"$org", "vcs.repository.name"=~"$repo", "github.dependabot.alert.scope"!=""}', "github.dependabot.alert.scope") }},
 {{ m.textbox("github_host", "GitHub host", "github.com", "Host of the repo links: the web host of the GitHub Enterprise Server of the target, github.com for GitHub.") -}}
 {% endcall %}

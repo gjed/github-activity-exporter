@@ -10,7 +10,9 @@ templates:
   - template: attributes.go.j2
     # The resource attribute group refs OTel attributes set by the Go SDK
     # resource detectors, and the GraphQL group OTel attributes set on GitHub
-    # client spans; they have upstream constants, so skip them.
+    # client spans; they have upstream constants, so skip them. The repository
+    # group is the opposite: it refs the vcs.* attributes the exporter sets
+    # itself, so they get constants generated from the pinned registry.
     filter: '.groups | map(select(.type == "attribute_group" and .id != "github_activity_exporter.resource" and .id != "github_activity_exporter.graphql"))'
     application_mode: single
     file_name: attributes.go

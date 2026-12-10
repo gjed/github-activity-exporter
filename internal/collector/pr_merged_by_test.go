@@ -12,11 +12,11 @@ import (
 )
 
 const (
-	aliceBobRepo = tgtRepo + "github.pr.author=alice,github.pr.merged_by=bob,github.repo=repo"
-	renoBobRepo  = tgtRepo + "github.pr.author=renovate,github.pr.merged_by=bob,github.repo=repo"
-	renoGhaRepo  = tgtRepo + "github.pr.author=renovate,github.pr.merged_by=github-actions,github.repo=repo"
-	bobRepo      = tgtRepo + "github.pr.merged_by=bob,github.repo=repo"
-	ghaRepo      = tgtRepo + "github.pr.merged_by=github-actions,github.repo=repo"
+	aliceBobRepo = tgtRepo + "github.pr.author=alice,github.pr.merged_by=bob," + orgRepo
+	renoBobRepo  = tgtRepo + "github.pr.author=renovate,github.pr.merged_by=bob," + orgRepo
+	renoGhaRepo  = tgtRepo + "github.pr.author=renovate,github.pr.merged_by=github-actions," + orgRepo
+	bobRepo      = tgtRepo + "github.pr.merged_by=bob," + orgRepo
+	ghaRepo      = tgtRepo + "github.pr.merged_by=github-actions," + orgRepo
 )
 
 // mergerNodes: four PRs merged in the window by bob, bob, nobody (the merger

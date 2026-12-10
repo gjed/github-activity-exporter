@@ -64,11 +64,11 @@ func TestLiveCheck_ConformsToSchema(t *testing.T) {
 }
 
 // TestLiveCheck_SchemaViolationDetected emits a metric with a wrong attribute
-// type (integer instead of string for github.org) and asserts live-check
+// type (integer instead of string for vcs.owner.name) and asserts live-check
 // returns non-zero.
 func TestLiveCheck_SchemaViolationDetected(t *testing.T) {
 	out, err := runLiveCheck(t, emitViolatingMetrics)
-	requireViolation(t, out, err, "Attribute 'github.org' has type 'int'. Type should be 'string'.")
+	requireViolation(t, out, err, "Attribute 'vcs.owner.name' has type 'int'. Type should be 'string'.")
 }
 
 // TestLiveCheck_UndeclaredMetricDetected emits a metric the registry does not
@@ -78,7 +78,7 @@ func TestLiveCheck_UndeclaredMetricDetected(t *testing.T) {
 	requireViolation(t, out, err, "Metric does not exist in the registry.")
 }
 
-// TestLiveCheck_UndeclaredAttributeDetected emits github.pr.count with an
+// TestLiveCheck_UndeclaredAttributeDetected emits vcs.change.count with an
 // attribute that the registry declares only on github.issue.count and asserts
 // live-check returns non-zero.
 func TestLiveCheck_UndeclaredAttributeDetected(t *testing.T) {
@@ -421,16 +421,17 @@ func emitConformingMetrics(t *testing.T, p *exporter.Provider) {
 	t.Helper()
 	meter := p.MeterProvider().Meter("integration-test")
 
-	prCount, err := meter.Int64UpDownCounter(sc.MetricGitHubPrCount, metric.WithUnit("{pr}"))
+	prCount, err := meter.Int64UpDownCounter(sc.MetricVCSChangeCount, metric.WithUnit("{change}"))
 	if err != nil {
-		t.Fatalf("create pr.count: %v", err)
+		t.Fatalf("create vcs.change.count: %v", err)
 	}
 	prCount.Add(context.Background(), 5,
 		metric.WithAttributes(
 			attribute.String(sc.AttrExporterTarget, "test-org/test-repo"),
-			attribute.String(sc.AttrGitHubOrg, "test-org"),
-			attribute.String(sc.AttrGitHubRepo, "test-repo"),
-			attribute.String(sc.AttrGitHubPrState, sc.AttrGitHubPrStateOpen),
+			attribute.String(sc.AttrVCSOwnerName, "test-org"),
+			attribute.String(sc.AttrVCSRepositoryName, "test-repo"),
+			attribute.String(sc.AttrVCSRepositoryURLFull, "https://github.com/test-org/test-repo"),
+			attribute.String(sc.AttrVCSChangeState, sc.AttrVCSChangeStateOpen),
 		),
 	)
 
@@ -442,8 +443,8 @@ func emitConformingMetrics(t *testing.T, p *exporter.Provider) {
 		c.Add(context.Background(), 1,
 			metric.WithAttributes(
 				attribute.String(sc.AttrExporterTarget, "test-org/test-repo"),
-				attribute.String(sc.AttrGitHubOrg, "test-org"),
-				attribute.String(sc.AttrGitHubRepo, "test-repo"),
+				attribute.String(sc.AttrVCSOwnerName, "test-org"),
+				attribute.String(sc.AttrVCSRepositoryName, "test-repo"),
 			),
 		)
 	}
@@ -469,34 +470,36 @@ func emitConformingMetrics(t *testing.T, p *exporter.Provider) {
 	self.RecordRateLimit(context.Background(), "test-org/test-repo", sc.AttrGitHubApiRateLimitResourceGraphQL, 4500, time.Now().Add(time.Hour))
 }
 
-// emitViolatingMetrics records github.pr.count with github.org set to an
+// emitViolatingMetrics records vcs.change.count with vcs.owner.name set to an
 // integer, which violates the registry schema (type: string).
 func emitViolatingMetrics(t *testing.T, p *exporter.Provider) {
 	t.Helper()
 	meter := p.MeterProvider().Meter("integration-test-bad")
 
-	prCount, err := meter.Int64UpDownCounter(sc.MetricGitHubPrCount, metric.WithUnit("{pr}"))
+	prCount, err := meter.Int64UpDownCounter(sc.MetricVCSChangeCount, metric.WithUnit("{change}"))
 	if err != nil {
-		t.Fatalf("create pr.count: %v", err)
+		t.Fatalf("create vcs.change.count: %v", err)
 	}
-	// VIOLATION: github.org must be string, not int.
+	// VIOLATION: vcs.owner.name must be string, not int.
 	prCount.Add(context.Background(), 3,
 		metric.WithAttributes(
 			attribute.String(sc.AttrExporterTarget, "test-org/test-repo"),
-			attribute.Int(sc.AttrGitHubOrg, 42), // wrong type: int instead of string
-			attribute.String(sc.AttrGitHubRepo, "test-repo"),
-			attribute.String(sc.AttrGitHubPrState, sc.AttrGitHubPrStateOpen),
+			attribute.Int(sc.AttrVCSOwnerName, 42), // wrong type: int instead of string
+			attribute.String(sc.AttrVCSRepositoryName, "test-repo"),
+			attribute.String(sc.AttrVCSRepositoryURLFull, "https://github.com/test-org/test-repo"),
+			attribute.String(sc.AttrVCSChangeState, sc.AttrVCSChangeStateOpen),
 		),
 	)
 }
 
-// conformingPRCountAttrs are the attributes github.pr.count requires.
+// conformingPRCountAttrs are the attributes vcs.change.count requires.
 func conformingPRCountAttrs() []attribute.KeyValue {
 	return []attribute.KeyValue{
 		attribute.String(sc.AttrExporterTarget, "test-org/test-repo"),
-		attribute.String(sc.AttrGitHubOrg, "test-org"),
-		attribute.String(sc.AttrGitHubRepo, "test-repo"),
-		attribute.String(sc.AttrGitHubPrState, sc.AttrGitHubPrStateOpen),
+		attribute.String(sc.AttrVCSOwnerName, "test-org"),
+		attribute.String(sc.AttrVCSRepositoryName, "test-repo"),
+		attribute.String(sc.AttrVCSRepositoryURLFull, "https://github.com/test-org/test-repo"),
+		attribute.String(sc.AttrVCSChangeState, sc.AttrVCSChangeStateOpen),
 	}
 }
 
@@ -513,18 +516,18 @@ func emitUndeclaredMetric(t *testing.T, p *exporter.Provider) {
 	c.Add(context.Background(), 1, metric.WithAttributes(conformingPRCountAttrs()...))
 }
 
-// emitUndeclaredAttribute records github.pr.count with every required
+// emitUndeclaredAttribute records vcs.change.count with every required
 // attribute plus github.issue.state, which the registry declares only on
 // github.issue.count.
 func emitUndeclaredAttribute(t *testing.T, p *exporter.Provider) {
 	t.Helper()
 	meter := p.MeterProvider().Meter("integration-test-undeclared-attribute")
 
-	prCount, err := meter.Int64UpDownCounter(sc.MetricGitHubPrCount, metric.WithUnit("{pr}"))
+	prCount, err := meter.Int64UpDownCounter(sc.MetricVCSChangeCount, metric.WithUnit("{change}"))
 	if err != nil {
-		t.Fatalf("create pr.count: %v", err)
+		t.Fatalf("create vcs.change.count: %v", err)
 	}
-	// VIOLATION: github.issue.state is not in github.pr.count's attributes.
+	// VIOLATION: github.issue.state is not in vcs.change.count's attributes.
 	attrs := append(conformingPRCountAttrs(),
 		attribute.String(sc.AttrGitHubIssueState, sc.AttrGitHubIssueStateOpen))
 	prCount.Add(context.Background(), 3, metric.WithAttributes(attrs...))

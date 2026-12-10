@@ -103,7 +103,7 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger) (*Provider, error
 	if cfg.PrometheusEnabled {
 		promReg = prometheus.NewRegistry()
 		// NoTranslation exposes the registry metric names verbatim (e.g.
-		// github.pr.count): no _total or unit suffix, no underscore escaping.
+		// vcs.change.count): no _total or unit suffix, no underscore escaping.
 		// Histograms add only _bucket/_sum/_count. This is the naming contract
 		// declared as annotations.prometheus in registry/signals.yaml; scrapers
 		// need UTF-8 metric names.

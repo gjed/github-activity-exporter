@@ -15,12 +15,14 @@ const (
              | replace("Agebucket", "AgeBucket")
              | replace("Checksstate", "ChecksState")
              | replace("Ratelimit", "RateLimit")
+             | replace("Vcs", "VCS")
+             | replace("Url", "URL")
              | replace("Githubexporter", "GitHubExporter")
              | replace("Failedrepos", "FailedRepos")
              | replace("Github", "GitHub")
              | replace("Renovate", "Renovate") -%}
 	// Attr{{ id }} is the key for the {{ attr.name }} attribute.
-	// {{ attr.brief }}
+	// {{ attr.brief | trim }}
 	// Stability: {{ attr.stability }}
 	Attr{{ id }} = "{{ attr.name }}"
 {% endfor %}
@@ -37,6 +39,8 @@ const (
                   | replace("Agebucket", "AgeBucket")
                   | replace("Checksstate", "ChecksState")
                   | replace("Ratelimit", "RateLimit")
+                  | replace("Vcs", "VCS")
+                  | replace("Url", "URL")
                   | replace("Githubexporter", "GitHubExporter")
                   | replace("Failedrepos", "FailedRepos")
                   | replace("Github", "GitHub") -%}
@@ -76,6 +80,8 @@ const (
                   | replace("Agebucket", "AgeBucket")
                   | replace("Checksstate", "ChecksState")
                   | replace("Ratelimit", "RateLimit")
+                  | replace("Vcs", "VCS")
+                  | replace("Url", "URL")
                   | replace("Githubexporter", "GitHubExporter")
                   | replace("Failedrepos", "FailedRepos")
                   | replace("Github", "GitHub") %}

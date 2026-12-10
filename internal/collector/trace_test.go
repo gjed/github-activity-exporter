@@ -168,7 +168,7 @@ func TestTrace_FailedUnits(t *testing.T) {
 		case sc.SpanGitHubExporterRepo:
 			if s.Status().Code == codes.Error {
 				failedRepoSpans++
-				if a["error.type"].AsString() != "_OTHER" || a[sc.AttrGitHubRepo].AsString() == "" || a[sc.AttrGitHubOrg].AsString() == "" {
+				if a["error.type"].AsString() != "_OTHER" || a[sc.AttrVCSRepositoryName].AsString() == "" || a[sc.AttrVCSOwnerName].AsString() == "" {
 					t.Errorf("failed repo span attributes %v", s.Attributes())
 				}
 			}

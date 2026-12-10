@@ -138,7 +138,7 @@ func TestBatch_SplitsReposAndMatchesPerRepo(t *testing.T) {
 		t.Errorf("batched series differ from per-repo series:\nbatched: %v\nper-repo: %v", batched.series, perRepo.series)
 	}
 	for _, name := range []string{".github", "my-repo.v2"} {
-		want := fmt.Sprintf("%s=%s", semconv.AttrGitHubRepo, name)
+		want := fmt.Sprintf("%s=%s", semconv.AttrVCSRepositoryName, name)
 		if !slices.ContainsFunc(batched.series, func(s string) bool { return containsAll(s, semconv.MetricRenovateDashboardQueue, want) }) ||
 			!slices.ContainsFunc(batched.series, func(s string) bool { return containsAll(s, semconv.MetricGitHubIssueCount, want) }) {
 			t.Errorf("no issue or dashboard series for repo %q", name)

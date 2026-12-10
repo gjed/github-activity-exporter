@@ -185,8 +185,8 @@ func (c *DependabotCollector) Collect(ctx context.Context, target string, repos 
 		for i, repo := range batch {
 			attrs := []any{
 				semconv.AttrExporterTarget, target,
-				semconv.AttrGitHubOrg, repo.Owner,
-				semconv.AttrGitHubRepo, repo.Name,
+				semconv.AttrVCSOwnerName, repo.Owner,
+				semconv.AttrVCSRepositoryName, repo.Name,
 			}
 			if err := errs[b][i]; err != nil {
 				c.logger.ErrorContext(ctxs[b], "dependabot alert collection failed for repo", append(attrs, "err", err)...)
@@ -402,8 +402,8 @@ func (c *DependabotCollector) ObservableRegistration(coll *DependabotCollection)
 		for _, r := range coll.results {
 			base := []attribute.KeyValue{
 				attribute.String(semconv.AttrExporterTarget, r.target),
-				attribute.String(semconv.AttrGitHubOrg, r.org),
-				attribute.String(semconv.AttrGitHubRepo, r.repo),
+				attribute.String(semconv.AttrVCSOwnerName, r.org),
+				attribute.String(semconv.AttrVCSRepositoryName, r.repo),
 			}
 
 			var enabled int64

@@ -17,10 +17,10 @@ import (
 	"github.com/gjed/github-activity-exporter/internal/semconv"
 )
 
-// Both scans' query text as origin/main sent it, before github.pr.checks:
-// with collection.pr_checks off the exporter must send exactly this.
+// Both scans' query text without the github.pr.checks fields: with
+// collection.pr_checks off the exporter must send exactly this.
 const (
-	queryHead = `query($cursor:String$labels:[String!]$name:String!$orderBy:IssueOrder!$owner:String!$states:[PullRequestState!]){repository(owner: $owner, name: $name){pullRequests(first: `
+	queryHead = `query($cursor:String$labels:[String!]$name:String!$orderBy:IssueOrder!$owner:String!$states:[PullRequestState!]){repository(owner: $owner, name: $name){url,pullRequests(first: `
 	queryTail = `, states: $states, labels: $labels, orderBy: $orderBy, after: $cursor){nodes{number,state,isDraft,createdAt,updatedAt,mergedAt,closedAt,headRefName,additions,deletions,author{__typename,login},mergedBy{login},labels(first: 20){nodes{name}},reviews(first: 50){nodes{state}},reviewDecision`
 	queryEnd  = `},pageInfo{hasNextPage,endCursor}}}}`
 
@@ -70,7 +70,7 @@ func queriesSent(t *testing.T, cfg collector.PRCollectorConfig, openPage string)
 }
 
 // With collection.pr_checks off the open scan and the event scan send the
-// queries origin/main sent, and no github.pr.checks series exists.
+// query without the checks fields, and no github.pr.checks series exists.
 func TestPRCollector_ChecksOffQueriesUnchanged(t *testing.T) {
 	page := `{"data":{"repository":{"pullRequests":{"nodes":[{"number":1,"state":"OPEN","isDraft":false,"createdAt":"2026-12-01T10:00:00Z","labels":{"nodes":[]},"reviews":{"nodes":[]}}],"pageInfo":{"hasNextPage":false,"endCursor":""}}}}}`
 	queries, rm := queriesSent(t, collector.PRCollectorConfig{LookbackDays: 30}, page)
@@ -96,4 +96,25 @@ func TestPRCollector_ChecksOnQueryShape(t *testing.T) {
 	assertSeries(t, rm, semconv.MetricGitHubPrChecks, map[string]int64{
 		checksSeries("failure", "conflicting", "", "open"): 1,
 	})
+}
+
+// vcs.repository.url.full is the web URL the server reports for the repo, so
+// a GitHub Enterprise target gets its own host, never github.com.
+func TestPRCollector_RepoURLOnOwnHost(t *testing.T) {
+	page := `{"data":{"repository":{"url":"https://ghe.example.com/org/repo","pullRequests":{"nodes":[
+		{"number":1,"state":"OPEN","isDraft":false,"createdAt":"2026-12-01T10:00:00Z","labels":{"nodes":[]},"reviews":{"nodes":[]}},
+		{"number":2,"state":"OPEN","isDraft":true,"createdAt":"2026-12-01T10:00:00Z","labels":{"nodes":[]},"reviews":{"nodes":[]}}],
+		"pageInfo":{"hasNextPage":false,"endCursor":""}}}}}`
+	_, rm := queriesSent(t, collector.PRCollectorConfig{LookbackDays: 30}, page)
+
+	const url = "vcs.repository.url.full=https://ghe.example.com/org/repo"
+	assertSeries(t, rm, semconv.MetricVCSChangeCount, map[string]int64{
+		tgtRepo + "vcs.change.state=open," + orgRepo + "," + url: 1,
+		tgtRepo + "vcs.change.state=wip," + orgRepo + "," + url:  1,
+	})
+	for _, dp := range findGaugeInt(t, rm, semconv.MetricGitHubPrOpenByAge) {
+		if _, ok := dp.Attributes.Value(semconv.AttrVCSRepositoryURLFull); ok {
+			t.Errorf("%s carries vcs.repository.url.full; only vcs.change.count does", semconv.MetricGitHubPrOpenByAge)
+		}
+	}
 }

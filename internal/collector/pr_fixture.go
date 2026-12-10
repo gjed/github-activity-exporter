@@ -48,6 +48,10 @@ type FixturePRClient struct {
 	// PageSize defaults to the page size of the real query: 100, or 25 for
 	// the checks query.
 	PageSize int
+	// WebURL is the web URL of the server, without a trailing slash, that
+	// the repository url is built on. Defaults to https://github.com; set it
+	// to a GitHub Enterprise host to serve that host's repository URLs.
+	WebURL string
 	// Err, when set, fails every query.
 	Err error
 	// FailEventScan fails queries ordered by UPDATED_AT.
@@ -181,12 +185,21 @@ func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[strin
 
 	hasNext := end < len(matched)
 	endCursor := githubv4.String(strconv.Itoa(end))
+	webURL := f.WebURL
+	if webURL == "" {
+		webURL = "https://github.com"
+	}
+	owner, _ := vars["owner"].(githubv4.String)
+	name, _ := vars["name"].(githubv4.String)
+	repoURL := webURL + "/" + string(owner) + "/" + string(name)
 	if checks {
+		cq.Repository.URL = repoURL
 		cq.Repository.PullRequests.Nodes = matched[offset:end]
 		cq.Repository.PullRequests.PageInfo.HasNextPage = hasNext
 		cq.Repository.PullRequests.PageInfo.EndCursor = endCursor
 		return nil
 	}
+	pq.Repository.URL = repoURL
 	for _, n := range matched[offset:end] {
 		pq.Repository.PullRequests.Nodes = append(pq.Repository.PullRequests.Nodes, n.prNode)
 	}

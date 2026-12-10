@@ -152,9 +152,9 @@ spans:
       Collection of one repo: a unit of the target's worker pool for the PR
       collector and the issue title-filter listing.
     attributes:
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: error.type
         requirement_level:

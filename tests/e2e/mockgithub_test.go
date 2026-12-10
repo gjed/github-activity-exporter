@@ -337,6 +337,7 @@ func (m *mockGitHub) graphql(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, map[string]any{"data": map[string]any{"repository": map[string]any{
+		"url": m.URL + "/" + fullName,
 		"pullRequests": map[string]any{
 			"nodes":    out,
 			"pageInfo": map[string]any{"hasNextPage": false, "endCursor": ""},

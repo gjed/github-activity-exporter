@@ -17,7 +17,7 @@ func checksSeries(checks, mergeable, label, state string) string {
 	if label != "" {
 		label = ",github.pr.label=" + label
 	}
-	return tgtRepo + "github.pr.checks_state=" + checks + label + ",github.pr.mergeable=" + mergeable + ",github.pr.state=" + state + ",github.repo=repo"
+	return tgtRepo + "github.pr.checks_state=" + checks + label + ",github.pr.mergeable=" + mergeable + ",github.pr.state=" + state + "," + orgRepo
 }
 
 func checksNodes(now time.Time) []collector.ExportedPRNode {
@@ -37,7 +37,7 @@ func checksNodes(now time.Time) []collector.ExportedPRNode {
 
 // Every checks state maps to its value, EXPECTED to pending, no rollup and
 // an unknown state to none, each mergeable state to its value; points follow
-// the state and label points of github.pr.count.
+// the state and label points of vcs.change.count.
 func TestPRCollector_Checks(t *testing.T) {
 	now := time.Now()
 	cfg := collector.PRCollectorConfig{LookbackDays: 30, PRChecks: true}
@@ -144,7 +144,7 @@ func TestPRCollector_ChecksOffSeriesUnchanged(t *testing.T) {
 
 	assertSeries(t, off, semconv.MetricGitHubPrChecks, map[string]int64{})
 	for _, name := range []string{
-		semconv.MetricGitHubPrCount, semconv.MetricGitHubPrReviewStatus, semconv.MetricGitHubPrOpenByAge,
+		semconv.MetricVCSChangeCount, semconv.MetricGitHubPrReviewStatus, semconv.MetricGitHubPrOpenByAge,
 		semconv.MetricGitHubPrCreated, semconv.MetricGitHubPrMerged, semconv.MetricGitHubPrClosed, semconv.MetricGitHubPrAutomerged,
 	} {
 		assertSeries(t, off, name, intSeries(t, on, name))

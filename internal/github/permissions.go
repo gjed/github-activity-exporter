@@ -199,7 +199,7 @@ func (c *Client) probeFineGrained(ctx context.Context, target string, owners []s
 			probed = append(probed, repo.Repositories.Nodes[0].NameWithOwner)
 		} else if len(resp.Errors) == 0 {
 			c.logger.Info("fine-grained token sees no private repo of owner, nothing to check",
-				sc.AttrExporterTarget, target, sc.AttrGitHubOrg, owner)
+				sc.AttrExporterTarget, target, sc.AttrVCSOwnerName, owner)
 			continue
 		}
 		for _, e := range resp.Errors {

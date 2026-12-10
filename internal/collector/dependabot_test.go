@@ -33,17 +33,17 @@ func alertRepos(names ...string) []discovery.Repo {
 func alertCountSeries(repo, severity, ecosystem, scope string) string {
 	return "exporter.target=tgt,github.dependabot.alert.ecosystem=" + ecosystem +
 		",github.dependabot.alert.scope=" + scope +
-		",github.dependabot.alert.severity=" + severity + ",github.org=org,github.repo=" + repo
+		",github.dependabot.alert.severity=" + severity + ",vcs.owner.name=org,vcs.repository.name=" + repo
 }
 
 // alertAgeSeries is the key of a github.dependabot.alert.age point.
 func alertAgeSeries(repo, severity string) string {
-	return "exporter.target=tgt,github.dependabot.alert.severity=" + severity + ",github.org=org,github.repo=" + repo
+	return "exporter.target=tgt,github.dependabot.alert.severity=" + severity + ",vcs.owner.name=org,vcs.repository.name=" + repo
 }
 
 // alertEnabledSeries is the key of a github.dependabot.alerts.enabled point.
 func alertEnabledSeries(repo string) string {
-	return "exporter.target=tgt,github.org=org,github.repo=" + repo
+	return "exporter.target=tgt,vcs.owner.name=org,vcs.repository.name=" + repo
 }
 
 type alertRun struct {
@@ -253,7 +253,7 @@ func TestDependabotCollector_PagesMoreThan100Alerts(t *testing.T) {
 	got := intSeries(t, run.rm, semconv.MetricGitHubDependabotAlertCount)
 	var total int64
 	for k, n := range got {
-		if strings.Contains(k, "github.repo=big") {
+		if strings.Contains(k, "vcs.repository.name=big") {
 			total += n
 		}
 	}
@@ -340,12 +340,12 @@ func TestDependabotCollector_ForbiddenRepo(t *testing.T) {
 		if !strings.Contains(r.msg, "not readable") {
 			continue
 		}
-		seen[r.attrs[semconv.AttrGitHubRepo]]++
+		seen[r.attrs[semconv.AttrVCSRepositoryName]]++
 		if s, ok := spans[r.span.SpanID()]; !ok || s.Name() != semconv.SpanGitHubExporterBatch {
 			t.Errorf("%q logged outside its batch span", r.msg)
 		}
-		if r.attrs[semconv.AttrExporterTarget] != "tgt" || r.attrs[semconv.AttrGitHubOrg] != "org" {
-			t.Errorf("attributes %v, want exporter.target and github.org", r.attrs)
+		if r.attrs[semconv.AttrExporterTarget] != "tgt" || r.attrs[semconv.AttrVCSOwnerName] != "org" {
+			t.Errorf("attributes %v, want exporter.target and vcs.owner.name", r.attrs)
 		}
 	}
 	if seen["denied"] != 1 || seen["null"] != 1 || len(seen) != 2 {

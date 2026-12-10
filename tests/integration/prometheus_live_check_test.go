@@ -54,13 +54,13 @@ func TestPrometheusLiveCheck_NamesAndTypes(t *testing.T) {
 
 // TestPrometheusNegotiation scrapes /metrics with each Accept header in the
 // metric-export spec and asserts the negotiated Content-Type and whether
-// github.pr.count keeps its UTF-8 name or is escaped to github_pr_count.
+// vcs.change.count keeps its UTF-8 name or is escaped to vcs_change_count.
 func TestPrometheusNegotiation(t *testing.T) {
 	const (
 		text100UTF8   = "text/plain; version=1.0.0; charset=utf-8; escaping=allow-utf-8"
 		text004Escape = "text/plain; version=0.0.4; charset=utf-8; escaping=underscores"
-		utf8Name      = `# TYPE "github.pr.count" gauge`
-		escapedName   = "# TYPE github_pr_count gauge"
+		utf8Name      = `# TYPE "vcs.change.count" gauge`
+		escapedName   = "# TYPE vcs_change_count gauge"
 	)
 	cases := []struct {
 		name, accept, contentType, typeLine string

@@ -8,6 +8,24 @@ package semconv
 // All instrumentation MUST reference these constants — no magic strings.
 const (
 
+// AttrVCSChangeState is the key for the vcs.change.state attribute.
+	// The state of the change (pull request/merge request/changelist).
+	// Stability: release_candidate
+	AttrVCSChangeState = "vcs.change.state"
+// AttrVCSOwnerName is the key for the vcs.owner.name attribute.
+	// The group owner within the version control system.
+	// Stability: release_candidate
+	AttrVCSOwnerName = "vcs.owner.name"
+// AttrVCSRepositoryName is the key for the vcs.repository.name attribute.
+	// The human readable name of the repository. It SHOULD NOT include any additional identifier like Group/SubGroup in GitLab or organization in GitHub.
+	// Stability: release_candidate
+	AttrVCSRepositoryName = "vcs.repository.name"
+// AttrVCSRepositoryURLFull is the key for the vcs.repository.url.full attribute.
+	// The [canonical URL](https://support.google.com/webmasters/answer/10347851) of the repository providing the complete HTTP(S) address in order to locate and identify the repository through a browser.
+	// Stability: release_candidate
+	AttrVCSRepositoryURLFull = "vcs.repository.url.full"
+
+
 // AttrExporterTarget is the key for the exporter.target attribute.
 	// The configured scrape target identifier (e.g., org/repo slug).
 	// Stability: development
@@ -40,10 +58,6 @@ const (
 	// Current state of the GitHub issue.
 	// Stability: development
 	AttrGitHubIssueState = "github.issue.state"
-// AttrGitHubOrg is the key for the github.org attribute.
-	// GitHub organization or user account name.
-	// Stability: development
-	AttrGitHubOrg = "github.org"
 // AttrGitHubPrAgeBucket is the key for the github.pr.age_bucket attribute.
 	// Age bucket of an open pull request, from its creation time.
 	// Stability: development
@@ -76,10 +90,6 @@ const (
 	// Current state of the pull request.
 	// Stability: development
 	AttrGitHubPrState = "github.pr.state"
-// AttrGitHubRepo is the key for the github.repo attribute.
-	// GitHub repository name (without org prefix).
-	// Stability: development
-	AttrGitHubRepo = "github.repo"
 // AttrRenovateDashboardSection is the key for the renovate.dashboard.section attribute.
 	// Section within the Renovate dependency dashboard issue.
 	// Stability: development
@@ -116,6 +126,22 @@ const (
 
 // Enum values for typed attribute constants.
 const (
+
+
+// Values for vcs.change.state
+AttrVCSChangeStateOpen = "open"
+AttrVCSChangeStateWip = "wip"
+AttrVCSChangeStateClosed = "closed"
+AttrVCSChangeStateMerged = "merged"
+
+
+
+
+
+
+
+
+
 
 
 
@@ -183,8 +209,6 @@ AttrGitHubIssueStateClosed = "closed"
 
 
 
-
-
 // Values for github.pr.age_bucket
 AttrGitHubPrAgeBucketUnder1d = "<1d"
 AttrGitHubPrAgeBucketD17 = "1-7d"
@@ -232,8 +256,6 @@ AttrGitHubPrStateMerged = "merged"
 
 
 
-
-
 // Values for renovate.dashboard.section
 AttrRenovateDashboardSectionAwaitingSchedule = "awaiting-schedule"
 AttrRenovateDashboardSectionRateLimited = "rate-limited"
@@ -276,6 +298,16 @@ AttrGitHubExporterRateLimitReasonSecondary = "secondary"
 
 // Enum value lists, in registry order, for code that must cover every value.
 // Each call returns a new slice, so callers may sort or append to it.
+
+// AttrVCSChangeStateValues returns every vcs.change.state value.
+func AttrVCSChangeStateValues() []string {
+	return []string{
+		"open",
+		"wip",
+		"closed",
+		"merged",
+	}
+}
 
 // AttrGitHubApiEndpointValues returns every github.api.endpoint value.
 func AttrGitHubApiEndpointValues() []string {

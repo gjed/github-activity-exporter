@@ -148,7 +148,7 @@ func TestPrometheusLiveCheck_DependabotAlerts(t *testing.T) {
 				enabled := map[string]float64{}
 				for _, m := range families[sc.MetricGitHubDependabotAlertsEnabled].GetMetric() {
 					for _, l := range m.GetLabel() {
-						if l.GetName() == sc.AttrGitHubRepo {
+						if l.GetName() == sc.AttrVCSRepositoryName {
 							enabled[l.GetValue()] = m.GetGauge().GetValue()
 						}
 					}

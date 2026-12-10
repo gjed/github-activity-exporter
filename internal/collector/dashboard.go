@@ -187,8 +187,8 @@ func (c *DashboardCollector) Collect(ctx context.Context, target string, repos [
 			if errs[b][i] != nil {
 				c.logger.ErrorContext(ctxs[b], "dashboard collection failed",
 					semconv.AttrExporterTarget, target,
-					semconv.AttrGitHubOrg, repo.Owner,
-					semconv.AttrGitHubRepo, repo.Name,
+					semconv.AttrVCSOwnerName, repo.Owner,
+					semconv.AttrVCSRepositoryName, repo.Name,
 					"err", errs[b][i],
 				)
 				coll.failed = append(coll.failed, repo.FullName)
@@ -377,8 +377,8 @@ func (c *DashboardCollector) ObservableRegistration(coll *DashboardCollection) m
 		for _, r := range coll.results {
 			base := []attribute.KeyValue{
 				attribute.String(semconv.AttrExporterTarget, r.target),
-				attribute.String(semconv.AttrGitHubOrg, r.org),
-				attribute.String(semconv.AttrGitHubRepo, r.repo),
+				attribute.String(semconv.AttrVCSOwnerName, r.org),
+				attribute.String(semconv.AttrVCSRepositoryName, r.repo),
 			}
 
 			// parse_error gauge

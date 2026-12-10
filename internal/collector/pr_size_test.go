@@ -81,7 +81,7 @@ func TestPRCollector_SizeWithoutAuthor(t *testing.T) {
 		if dps[0].Count != 3 || dps[0].Sum != wantSum {
 			t.Errorf("%s: count %d sum %d, want 3 and %d", name, dps[0].Count, dps[0].Sum, wantSum)
 		}
-		if got := histAttrs(dps[0]); got != "exporter.target=tgt,github.org=org,github.repo=repo" {
+		if got := histAttrs(dps[0]); got != "exporter.target=tgt,vcs.owner.name=org,vcs.repository.name=repo" {
 			t.Errorf("%s attributes = %s", name, got)
 		}
 	}
@@ -111,11 +111,11 @@ func TestPRCollector_SizeWithAuthor(t *testing.T) {
 	}
 	rm := collectMetrics(t, reader)
 
-	base := "exporter.target=tgt,github.org=org,"
+	base := "exporter.target=tgt,"
 	want := map[string]uint64{
-		base + "github.pr.author=alice,github.repo=repo":    1,
-		base + "github.pr.author=renovate,github.repo=repo": 1,
-		base + "github.repo=repo":                           1,
+		base + "github.pr.author=alice," + orgRepo:    1,
+		base + "github.pr.author=renovate," + orgRepo: 1,
+		base + orgRepo: 1,
 	}
 	for _, name := range []string{semconv.MetricGitHubPrLinesAdded, semconv.MetricGitHubPrLinesRemoved} {
 		got := map[string]uint64{}

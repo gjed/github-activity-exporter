@@ -47,8 +47,8 @@ func tracerOrNoop(t trace.Tracer) trace.Tracer {
 func startRepo(ctx context.Context, t trace.Tracer, repo discovery.Repo) (context.Context, trace.Span) {
 	return startSpan(ctx, t, sc.SpanGitHubExporterRepo, func() []trace.SpanStartOption {
 		return []trace.SpanStartOption{trace.WithAttributes(
-			attribute.String(sc.AttrGitHubOrg, repo.Owner),
-			attribute.String(sc.AttrGitHubRepo, repo.Name),
+			attribute.String(sc.AttrVCSOwnerName, repo.Owner),
+			attribute.String(sc.AttrVCSRepositoryName, repo.Name),
 		)}
 	})
 }

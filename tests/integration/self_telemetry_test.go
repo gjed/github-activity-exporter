@@ -249,8 +249,8 @@ func TestPrometheusLiveCheck_SelfTelemetry(t *testing.T) {
 // or http.* family with self-telemetry metrics inactive.
 func TestPrometheusLiveCheck_SelfTelemetryOff(t *testing.T) {
 	families := scrapeSelfTelemetry(t, false)
-	if _, ok := families[sc.MetricGitHubPrCount]; !ok {
-		t.Fatalf("/metrics lacks the product metric %s: scrape is empty or broken", sc.MetricGitHubPrCount)
+	if _, ok := families[sc.MetricVCSChangeCount]; !ok {
+		t.Fatalf("/metrics lacks the product metric %s: scrape is empty or broken", sc.MetricVCSChangeCount)
 	}
 	names := map[string]int{}
 	for name := range families {

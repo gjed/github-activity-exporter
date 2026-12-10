@@ -15,7 +15,7 @@
 {%- import "_macros.j2" as m -%}
 {%- set st = namespace(x=0, y=0, id=1, used=[]) -%}
 {%- set per_hour = " * 3600" -%}
-{%- set repo = ["github.org", "github.repo"] -%}
+{%- set repo = ["vcs.owner.name", "vcs.repository.name"] -%}
 {%- set bot = [["github.pr.author", "=~", "$bot"]] -%}
 {%- set size = ["github.pr.lines.added", "github.pr.lines.removed"] -%}
 {{ m.head() }}
@@ -25,17 +25,17 @@
         {{ m.target("B", m.expr(ctx, st, "github.pr.merged", "rate", matchers=bot, scale=per_hour), "merged") }},
         {{ m.target("C", m.expr(ctx, st, "github.pr.closed", "rate", matchers=bot, scale=per_hour), "closed") -}}
 {% endcall %}
-{% call m.panel(st, "Open Renovate PRs by state", m.brief(ctx, "github.pr.count"), "short") %}
-{{- m.target("A", m.expr(ctx, st, "github.pr.count", "sum", by=["github.pr.state"], matchers=[["github.pr.label", "=", ""]] + bot), "{{github.pr.state}}") -}}
+{% call m.panel(st, "Open Renovate PRs by state", m.brief(ctx, "vcs.change.count"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "vcs.change.count", "sum", by=["vcs.change.state"], matchers=[["github.pr.label", "=", ""]] + bot), "{{vcs.change.state}}") -}}
 {% endcall %}
 {% call m.panel(st, "Renovate PRs merged per hour by repo", m.brief(ctx, "github.pr.merged"), "short") %}
-{{- m.target("A", m.expr(ctx, st, "github.pr.merged", "rate", by=repo, matchers=bot, scale=per_hour), "{{github.org}}/{{github.repo}}") -}}
+{{- m.target("A", m.expr(ctx, st, "github.pr.merged", "rate", by=repo, matchers=bot, scale=per_hour), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
 {% endcall %}
-{% call m.panel(st, "Open Renovate PRs by repo", m.brief(ctx, "github.pr.count"), "short") %}
-{{- m.target("A", m.expr(ctx, st, "github.pr.count", "sum", by=repo, matchers=[["github.pr.label", "=", ""]] + bot), "{{github.org}}/{{github.repo}}") -}}
+{% call m.panel(st, "Open Renovate PRs by repo", m.brief(ctx, "vcs.change.count"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "vcs.change.count", "sum", by=repo, matchers=[["github.pr.label", "=", ""]] + bot), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
 {% endcall %}
 {% call m.panel(st, "Renovate PRs automerged per hour", m.brief(ctx, "github.pr.automerged"), "short") %}
-{{- m.target("A", m.expr(ctx, st, "github.pr.automerged", "rate", by=repo, matchers=bot, scale=per_hour), "{{github.org}}/{{github.repo}}") -}}
+{{- m.target("A", m.expr(ctx, st, "github.pr.automerged", "rate", by=repo, matchers=bot, scale=per_hour), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
 {% endcall %}
 {% call m.panel(st, "Renovate automerge ratio", m.brief(ctx, ["github.pr.automerged", "github.pr.merged"]), "percentunit") %}
 {{- m.target("A", m.ratio(m.expr(ctx, st, "github.pr.automerged", "rate", matchers=bot), m.expr(ctx, st, "github.pr.merged", "rate", matchers=bot)), "automerged / merged") -}}
@@ -52,14 +52,14 @@
 {% endcall %}
 {{ m.row(st, "Dependency Dashboard") }}
 {% call m.panel(st, "Renovate queue by section", m.brief(ctx, "renovate.dashboard.queue"), "short") %}
-{{- m.target("A", m.expr(ctx, st, "renovate.dashboard.queue", "sum", by=["github.org", "github.repo", "renovate.dashboard.section"]), "{{github.org}}/{{github.repo}} {{renovate.dashboard.section}}") -}}
+{{- m.target("A", m.expr(ctx, st, "renovate.dashboard.queue", "sum", by=["vcs.owner.name", "vcs.repository.name", "renovate.dashboard.section"]), "{{vcs.owner.name}}/{{vcs.repository.name}} {{renovate.dashboard.section}}") -}}
 {% endcall %}
 {% call m.panel(st, "Dependency Dashboard parse errors", m.brief(ctx, "renovate.dashboard.parse_error"), "short") %}
-{{- m.target("A", m.expr(ctx, st, "renovate.dashboard.parse_error", "max", by=repo), "{{github.org}}/{{github.repo}}") -}}
+{{- m.target("A", m.expr(ctx, st, "renovate.dashboard.parse_error", "max", by=repo), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
 {% endcall %}
-{#- Scope: the GitHub PR and Renovate data only. -#}
+{#- Scope: the GitHub PR and Renovate data only; vcs.change.count is the open PR count. -#}
 {%- for name in st.used -%}
-{%- if not (name is startingwith("github.pr.") or name is startingwith("renovate.")) %}{{ dashboard_metric_out_of_scope(name) }}{% endif -%}
+{%- if not (name is startingwith("github.pr.") or name is startingwith("renovate.") or name == "vcs.change.count") %}{{ dashboard_metric_out_of_scope(name) }}{% endif -%}
 {%- endfor %}
 {% call m.tail("GitHub Activity Renovate", "github-activity-renovate", ["github", "renovate", "generated"]) -%}
 {{ m.github_variables(ctx, st) }},

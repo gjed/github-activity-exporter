@@ -69,6 +69,9 @@ type prNode struct {
 // $labels are nullable: nil means no server-side filter.
 type prQuery struct {
 	Repository struct {
+		// URL is the repository's web URL on its own host, for
+		// vcs.repository.url.full.
+		URL          string
 		PullRequests struct {
 			Nodes    []prNode
 			PageInfo struct {
@@ -101,6 +104,7 @@ type prChecksNode struct {
 // 25 at a time; see openspec/changes/archive/*-pr-open-breakdown/design.md.
 type prChecksQuery struct {
 	Repository struct {
+		URL          string
 		PullRequests struct {
 			Nodes    []prChecksNode
 			PageInfo struct {
@@ -121,7 +125,7 @@ type PRCollectorConfig struct {
 	// Tracer records each repo as a github_exporter.repo span under the
 	// context passed to Collect; nil records nothing.
 	Tracer trace.Tracer
-	// PRAuthor adds github.pr.author to github.pr.count, the created, merged,
+	// PRAuthor adds github.pr.author to vcs.change.count, the created, merged,
 	// closed and automerged counters and the close duration and size
 	// histograms.
 	PRAuthor bool
@@ -157,7 +161,7 @@ type PRCollector struct {
 	skipOpen bool
 
 	// OTel instruments.
-	// pr.count and issue.count are updowncounters in the registry; the
+	// vcs.change.count and issue.count are updowncounters in the registry; the
 	// observable variant lets us report a full snapshot each cycle without
 	// needing to track deltas manually.
 	prCount      metric.Int64ObservableUpDownCounter
@@ -203,12 +207,12 @@ func NewPRCollector(
 
 	var err error
 
-	c.prCount, err = meter.Int64ObservableUpDownCounter(semconv.MetricGitHubPrCount,
+	c.prCount, err = meter.Int64ObservableUpDownCounter(semconv.MetricVCSChangeCount,
 		metric.WithDescription("Number of open pull requests grouped by state and label."),
-		metric.WithUnit("{pr}"),
+		metric.WithUnit("{change}"),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubPrCount, err)
+		return nil, fmt.Errorf("register %s: %w", semconv.MetricVCSChangeCount, err)
 	}
 
 	c.prAge, err = meter.Float64ObservableGauge(semconv.MetricGitHubPrAge,
@@ -354,7 +358,11 @@ func serverSideFilters(cfg config.PRFilters) (labels *[]githubv4.String, states 
 
 // prStats aggregates per-repo PR data for observable instrument callbacks.
 type prStats struct {
-	// countByStateAndLabel: (state, label, author) → count for pr.count dimension.
+	// repoURL is the repository's web URL, read with the open scan; empty
+	// when the scan read no page.
+	repoURL string
+	// countByStateAndLabel: (state, label, author) → count for the
+	// vcs.change.count dimension.
 	countByStateAndLabel map[stateLabel]int64
 	// authors holds the authors of the open PRs; empty unless PRAuthor.
 	authors map[string]bool
@@ -517,8 +525,8 @@ func (c *PRCollector) Collect(ctx context.Context, target string, repos []discov
 		if w.err != nil {
 			c.logger.ErrorContext(w.ctx, "PR collection failed for repo",
 				semconv.AttrExporterTarget, target,
-				semconv.AttrGitHubOrg, repo.Owner,
-				semconv.AttrGitHubRepo, repo.Name,
+				semconv.AttrVCSOwnerName, repo.Owner,
+				semconv.AttrVCSRepositoryName, repo.Name,
 				"err", w.err,
 			)
 			coll.failed = append(coll.failed, repo.FullName)
@@ -608,14 +616,14 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 	states := []githubv4.PullRequestState{githubv4.PullRequestStateOpen}
 	order := githubv4.IssueOrder{Field: githubv4.IssueOrderFieldCreatedAt, Direction: githubv4.OrderDirectionAsc}
 
-	err := c.paginate(ctx, repo, &states, order, c.cfg.PRChecks, func(n *prChecksNode) bool {
+	repoURL, err := c.paginate(ctx, repo, &states, order, c.cfg.PRChecks, func(n *prChecksNode) bool {
 		pr := &n.prNode
 		state, labels, ok := c.match(pr)
 		if !ok {
 			return true
 		}
 
-		// pr.count: one point per (state, label) pair, plus the state-only
+		// vcs.change.count: one point per (state, label) pair, plus the state-only
 		// bucket (empty label).
 		author := c.author(pr)
 		if author != "" {
@@ -652,6 +660,7 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 		return prStats{}, err
 	}
 
+	stats.repoURL = repoURL
 	if !oldestOpenCreatedAt.IsZero() {
 		stats.oldestOpenAge = time.Since(oldestOpenCreatedAt).Seconds()
 	}
@@ -689,7 +698,7 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 	}
 	order := githubv4.IssueOrder{Field: githubv4.IssueOrderFieldUpdatedAt, Direction: githubv4.OrderDirectionDesc}
 
-	err := c.paginate(ctx, repo, c.eventStates, order, false, func(node *prChecksNode) bool {
+	_, err := c.paginate(ctx, repo, c.eventStates, order, false, func(node *prChecksNode) bool {
 		pr := &node.prNode
 		cont := pr.UpdatedAt.After(since)
 		state, _, ok := c.match(pr)
@@ -781,7 +790,8 @@ func mergedAttrs(base []attribute.KeyValue, k mergerKey) metric.MeasurementOptio
 // paginate runs the PR query with the given states and order, calling visit
 // for each node. With checks it runs prChecksQuery, else prQuery, whose nodes
 // carry no checks fields. It stops after the last page, or after a page in
-// which visit returned false for the last node.
+// which visit returned false for the last node. It returns the repository's
+// web URL from the first page.
 func (c *PRCollector) paginate(
 	ctx context.Context,
 	repo discovery.Repo,
@@ -789,7 +799,7 @@ func (c *PRCollector) paginate(
 	order githubv4.IssueOrder,
 	checks bool,
 	visit func(*prChecksNode) bool,
-) error {
+) (repoURL string, err error) {
 	var cursor *githubv4.String
 	for {
 		vars := map[string]interface{}{
@@ -801,39 +811,50 @@ func (c *PRCollector) paginate(
 			"cursor":  cursor,
 		}
 
-		nodes, hasNext, endCursor, err := c.queryPage(ctx, vars, checks)
+		page, err := c.queryPage(ctx, vars, checks)
 		if err != nil {
-			return fmt.Errorf("graphql PR query for %s: %w", repo.FullName, err)
+			return "", fmt.Errorf("graphql PR query for %s: %w", repo.FullName, err)
+		}
+		if repoURL == "" {
+			repoURL = page.url
 		}
 
 		cont := true
-		for i := range nodes {
-			cont = visit(&nodes[i])
+		for i := range page.nodes {
+			cont = visit(&page.nodes[i])
 		}
 
-		if !hasNext || !cont {
-			return nil
+		if !page.hasNext || !cont {
+			return repoURL, nil
 		}
-		cursor = &endCursor
+		cursor = &page.end
 	}
 }
 
+// prPage is one page of PRs and the repository's web URL.
+type prPage struct {
+	url     string
+	nodes   []prChecksNode
+	hasNext bool
+	end     githubv4.String
+}
+
 // queryPage reads one page with prChecksQuery or prQuery.
-func (c *PRCollector) queryPage(ctx context.Context, vars map[string]interface{}, checks bool) (nodes []prChecksNode, hasNext bool, end githubv4.String, err error) {
+func (c *PRCollector) queryPage(ctx context.Context, vars map[string]interface{}, checks bool) (prPage, error) {
 	if checks {
 		var q prChecksQuery
-		err = c.gql.Query(ctx, &q, vars)
+		err := c.gql.Query(ctx, &q, vars)
 		p := q.Repository.PullRequests
-		return p.Nodes, p.PageInfo.HasNextPage, p.PageInfo.EndCursor, err
+		return prPage{q.Repository.URL, p.Nodes, p.PageInfo.HasNextPage, p.PageInfo.EndCursor}, err
 	}
 	var q prQuery
-	err = c.gql.Query(ctx, &q, vars)
+	err := c.gql.Query(ctx, &q, vars)
 	p := q.Repository.PullRequests
-	nodes = make([]prChecksNode, len(p.Nodes))
+	nodes := make([]prChecksNode, len(p.Nodes))
 	for i := range p.Nodes {
 		nodes[i].prNode = p.Nodes[i]
 	}
-	return nodes, p.PageInfo.HasNextPage, p.PageInfo.EndCursor, err
+	return prPage{q.Repository.URL, nodes, p.PageInfo.HasNextPage, p.PageInfo.EndCursor}, err
 }
 
 // match applies the PR filters and returns the normalised state and labels.
@@ -867,8 +888,8 @@ func (c *PRCollector) match(pr *prNode) (state string, labels []string, ok bool)
 func (c *PRCollector) recordEvents(ctx context.Context, target string, repo discovery.Repo, ev prEvents, open prStats) {
 	base := []attribute.KeyValue{
 		attribute.String(semconv.AttrExporterTarget, target),
-		attribute.String(semconv.AttrGitHubOrg, repo.Owner),
-		attribute.String(semconv.AttrGitHubRepo, repo.Name),
+		attribute.String(semconv.AttrVCSOwnerName, repo.Owner),
+		attribute.String(semconv.AttrVCSRepositoryName, repo.Name),
 	}
 	counts := map[string]eventCounts{"": {}}
 	for author := range open.authors {
@@ -923,16 +944,20 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 		for _, r := range coll.results {
 			base := []attribute.KeyValue{
 				attribute.String(semconv.AttrExporterTarget, r.target),
-				attribute.String(semconv.AttrGitHubOrg, r.org),
-				attribute.String(semconv.AttrGitHubRepo, r.repo),
+				attribute.String(semconv.AttrVCSOwnerName, r.org),
+				attribute.String(semconv.AttrVCSRepositoryName, r.repo),
 			}
 
-			// pr.count: emit one point per (state, label) combination.
-			// Points with empty label carry only the state dimension.
+			// vcs.change.count: emit one point per (state, label)
+			// combination. Points with empty label carry only the state
+			// dimension.
 			for sl, cnt := range r.stats.countByStateAndLabel {
-				attrs := make([]attribute.KeyValue, 0, len(base)+2)
+				attrs := make([]attribute.KeyValue, 0, len(base)+3)
 				attrs = append(attrs, base...)
-				attrs = append(attrs, attribute.String(semconv.AttrGitHubPrState, sl.state))
+				if r.stats.repoURL != "" {
+					attrs = append(attrs, attribute.String(semconv.AttrVCSRepositoryURLFull, r.stats.repoURL))
+				}
+				attrs = append(attrs, attribute.String(semconv.AttrVCSChangeState, changeState(sl.state)))
 				if sl.label != "" {
 					attrs = append(attrs, attribute.String(semconv.AttrGitHubPrLabel, sl.label))
 				}
@@ -945,7 +970,7 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 					metric.WithAttributes(base...))
 			}
 
-			// pr.age_bucket: same state and label points as pr.count.
+			// pr.age_bucket: same state and label points as vcs.change.count.
 			for k, cnt := range r.stats.ageBucketCount {
 				attrs := make([]attribute.KeyValue, 0, len(base)+3)
 				attrs = append(attrs, base...)
@@ -957,7 +982,7 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 				obs.ObserveInt64(c.ageBucket, cnt, metric.WithAttributes(attrs...))
 			}
 
-			// pr.checks: same state and label points as pr.count.
+			// pr.checks: same state and label points as vcs.change.count.
 			if c.checks != nil {
 				for k, cnt := range r.stats.checksCount {
 					attrs := make([]attribute.KeyValue, 0, len(base)+4)
@@ -1011,6 +1036,15 @@ func normaliseState(state string, isDraft bool) string {
 	default:
 		return state
 	}
+}
+
+// changeState returns the vcs.change.state of a PR in an open-scan github.pr.state:
+// open stays open, draft is wip.
+func changeState(prState string) string {
+	if prState == semconv.AttrGitHubPrStateDraft {
+		return semconv.AttrVCSChangeStateWip
+	}
+	return semconv.AttrVCSChangeStateOpen
 }
 
 // ageBucket returns the github.pr.age_bucket of a PR of the given age: each

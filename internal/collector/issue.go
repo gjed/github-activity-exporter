@@ -187,8 +187,8 @@ func (c *IssueCollector) Collect(ctx context.Context, target string, repos []dis
 		if err != nil {
 			c.logger.ErrorContext(ctx, "issue collection failed for repo",
 				semconv.AttrExporterTarget, target,
-				semconv.AttrGitHubOrg, repo.Owner,
-				semconv.AttrGitHubRepo, repo.Name,
+				semconv.AttrVCSOwnerName, repo.Owner,
+				semconv.AttrVCSRepositoryName, repo.Name,
 				"err", err,
 			)
 			coll.failed = append(coll.failed, repo.FullName)
@@ -415,8 +415,8 @@ func (c *IssueCollector) ObservableRegistration(coll *IssueCollection) metric.Ca
 		for _, r := range coll.results {
 			base := []attribute.KeyValue{
 				attribute.String(semconv.AttrExporterTarget, r.target),
-				attribute.String(semconv.AttrGitHubOrg, r.org),
-				attribute.String(semconv.AttrGitHubRepo, r.repo),
+				attribute.String(semconv.AttrVCSOwnerName, r.org),
+				attribute.String(semconv.AttrVCSRepositoryName, r.repo),
 			}
 
 			// issue.count by state

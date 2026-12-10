@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,6 +111,33 @@ func TestPrometheusLiveCheck_PROpenBreakdown(t *testing.T) {
 				if !buckets[b] {
 					t.Errorf("%s lacks bucket %q: %v", sc.MetricGitHubPrOpenByAge, b, buckets)
 				}
+			}
+			count := families[sc.MetricVCSChangeCount]
+			for attr, want := range map[string][]string{
+				sc.AttrVCSChangeState:       {sc.AttrVCSChangeStateOpen, sc.AttrVCSChangeStateWip},
+				sc.AttrVCSOwnerName:         {"acme"},
+				sc.AttrVCSRepositoryName:    {"repo"},
+				sc.AttrVCSRepositoryURLFull: {"https://github.com/acme/repo"},
+			} {
+				got := labelValues(count, attr)
+				if len(got) != len(want) {
+					t.Errorf("%s %s = %v, want %v", sc.MetricVCSChangeCount, attr, got, want)
+				}
+				for _, v := range want {
+					if !got[v] {
+						t.Errorf("%s lacks %s=%q: %v", sc.MetricVCSChangeCount, attr, v, got)
+					}
+				}
+			}
+			if got := labelValues(count, sc.AttrGitHubPrState); len(got) != 0 {
+				t.Errorf("%s carries %s: %v", sc.MetricVCSChangeCount, sc.AttrGitHubPrState, got)
+			}
+			for _, m := range count.GetMetric() {
+				var pairs []string
+				for _, l := range m.GetLabel() {
+					pairs = append(pairs, fmt.Sprintf("%s=%q", l.GetName(), l.GetValue()))
+				}
+				t.Logf("/metrics: %s{%s} %v", sc.MetricVCSChangeCount, strings.Join(pairs, ","), m.GetGauge().GetValue())
 			}
 			f := families[sc.MetricGitHubPrChecks]
 			if (f != nil) != on {

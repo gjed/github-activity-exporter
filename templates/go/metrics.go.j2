@@ -17,6 +17,7 @@ const (
               | replace("Parseerror", "ParseError")
               | replace("Secondaryratelimits", "SecondaryRateLimits")
               | replace("Ratelimit", "RateLimit")
+              | replace("Vcs", "VCS")
               | replace("Github", "GitHub") -%}
 	// Metric{{ id }} is the metric name for {{ group.metric_name }}.
 	// {{ group.brief }}
@@ -45,6 +46,7 @@ var Metrics = []MetricDef{
               | replace("Parseerror", "ParseError")
               | replace("Secondaryratelimits", "SecondaryRateLimits")
               | replace("Ratelimit", "RateLimit")
+              | replace("Vcs", "VCS")
               | replace("Github", "GitHub") %}
 	{Name: {% if group.imported %}"{{ group.metric_name }}"{% else %}Metric{{ id }}{% endif %}, Instrument: "{{ group.instrument }}", Unit: "{{ group.unit }}"},
 {%- endfor %}

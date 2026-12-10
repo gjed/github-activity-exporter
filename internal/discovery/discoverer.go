@@ -302,7 +302,7 @@ func (d *Discoverer) listUser(ctx context.Context, user string) ([]*github.Repos
 	}
 
 	d.logger.InfoContext(ctx, "user account is not the token owner, discovering public repos only",
-		semconv.AttrExporterTarget, d.target.Name, semconv.AttrGitHubOrg, user, "token_owner", self)
+		semconv.AttrExporterTarget, d.target.Name, semconv.AttrVCSOwnerName, user, "token_owner", self)
 	opts := &github.RepositoryListByUserOptions{
 		Type:        "owner",
 		ListOptions: github.ListOptions{PerPage: 100},
@@ -362,7 +362,7 @@ func (d *Discoverer) listInstallation(ctx context.Context, owner string) ([]*git
 	}
 	if len(all) == 0 {
 		d.logger.WarnContext(ctx, "GitHub App installation has no repos owned by this user account",
-			semconv.AttrExporterTarget, d.target.Name, semconv.AttrGitHubOrg, owner)
+			semconv.AttrExporterTarget, d.target.Name, semconv.AttrVCSOwnerName, owner)
 	}
 	return all, nil
 }
@@ -373,11 +373,11 @@ func (d *Discoverer) filter(ctx context.Context, orgCfg config.OrgConfig, all []
 	for _, r := range all {
 		// Skip archived (unless opted in) and forks.
 		if r.GetArchived() && !orgCfg.IncludeArchived {
-			d.logger.DebugContext(ctx, "excluding archived repo", semconv.AttrGitHubOrg, r.GetOwner().GetLogin(), semconv.AttrGitHubRepo, r.GetName())
+			d.logger.DebugContext(ctx, "excluding archived repo", semconv.AttrVCSOwnerName, r.GetOwner().GetLogin(), semconv.AttrVCSRepositoryName, r.GetName())
 			continue
 		}
 		if r.GetFork() {
-			d.logger.DebugContext(ctx, "excluding fork", semconv.AttrGitHubOrg, r.GetOwner().GetLogin(), semconv.AttrGitHubRepo, r.GetName())
+			d.logger.DebugContext(ctx, "excluding fork", semconv.AttrVCSOwnerName, r.GetOwner().GetLogin(), semconv.AttrVCSRepositoryName, r.GetName())
 			continue
 		}
 
@@ -385,13 +385,13 @@ func (d *Discoverer) filter(ctx context.Context, orgCfg config.OrgConfig, all []
 
 		// Apply include filter.
 		if len(orgCfg.IncludeRepos) > 0 && !d.matchesAny(ctx, name, orgCfg.IncludeRepos) {
-			d.logger.DebugContext(ctx, "excluding repo (not in include list)", semconv.AttrGitHubOrg, r.GetOwner().GetLogin(), semconv.AttrGitHubRepo, r.GetName())
+			d.logger.DebugContext(ctx, "excluding repo (not in include list)", semconv.AttrVCSOwnerName, r.GetOwner().GetLogin(), semconv.AttrVCSRepositoryName, r.GetName())
 			continue
 		}
 
 		// Apply exclude filter.
 		if d.matchesAny(ctx, name, orgCfg.ExcludeRepos) {
-			d.logger.DebugContext(ctx, "excluding repo (in exclude list)", semconv.AttrGitHubOrg, r.GetOwner().GetLogin(), semconv.AttrGitHubRepo, r.GetName())
+			d.logger.DebugContext(ctx, "excluding repo (in exclude list)", semconv.AttrVCSOwnerName, r.GetOwner().GetLogin(), semconv.AttrVCSRepositoryName, r.GetName())
 			continue
 		}
 

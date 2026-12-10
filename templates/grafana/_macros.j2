@@ -40,8 +40,8 @@
 {%- set attrs = m.attributes | map(attribute="key") | list -%}
 {\"{{ m.annotations.prometheus.name }}{{ suffix }}\", job=~\"$job\"
 {%- if per_target %}, \"exporter.target\"=~\"$target\"{% endif -%}
-{%- if "github.org" in attrs %}, \"github.org\"=~\"$org\"{% endif -%}
-{%- if "github.repo" in attrs %}, \"github.repo\"=~\"$repo\"{% endif -%}
+{%- if "vcs.owner.name" in attrs %}, \"vcs.owner.name\"=~\"$org\"{% endif -%}
+{%- if "vcs.repository.name" in attrs %}, \"vcs.repository.name\"=~\"$repo\"{% endif -%}
 {%- for l, op, v in matchers -%}
 {%- if l not in attrs %}{{ dashboard_label_not_on_metric(l) }}{% endif -%}
 , \"{{ l }}\"{{ op }}\"{{ v }}\"
@@ -222,17 +222,17 @@ histogram_quantile({{ q }}, sum{{ by_clause(m, ["le"] + by) }} (rate({{ sel(m, "
 {%- set series = '__name__=~"' ~ series_regex(ctx, st.used) ~ '"' -%}
 {{ variable("job", "Job", "{" ~ series ~ ', job=~"(.+/)?github-activity-exporter"}', "job") }},
 {{ variable("target", "exporter.target", "{" ~ series ~ ', job=~"$job"}', "exporter.target") }},
-{{ variable("org", "github.org", '{job=~"$job", "exporter.target"=~"$target", "github.org"!=""}', "github.org") }},
-{{ variable("repo", "github.repo", '{job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"!=""}', "github.repo") }}
+{{ variable("org", "vcs.owner.name", '{job=~"$job", "exporter.target"=~"$target", "vcs.owner.name"!=""}', "vcs.owner.name") }},
+{{ variable("repo", "vcs.repository.name", '{job=~"$job", "exporter.target"=~"$target", "vcs.owner.name"=~"$org", "vcs.repository.name"!=""}', "vcs.repository.name") }}
 {%- endmacro -%}
 
 {#- author_variable(): the logins of github.pr.author, from every series that
     has the label, as org and repo do: an author whose PRs open and close
-    between two scans has counter and histogram series but no github.pr.count
+    between two scans has counter and histogram series but no vcs.change.count
     series. Series recorded without the attribute are not listed, and the All
     value (.*) does not exclude them. -#}
 {%- macro author_variable() -%}
-{{ variable("author", "github.pr.author", '{job=~"$job", "exporter.target"=~"$target", "github.org"=~"$org", "github.repo"=~"$repo", "github.pr.author"!=""}', "github.pr.author") }}
+{{ variable("author", "github.pr.author", '{job=~"$job", "exporter.target"=~"$target", "vcs.owner.name"=~"$org", "vcs.repository.name"=~"$repo", "github.pr.author"!=""}', "github.pr.author") }}
 {%- endmacro -%}
 
 {#- textbox(name, label, default, description): a text box variable. The chart

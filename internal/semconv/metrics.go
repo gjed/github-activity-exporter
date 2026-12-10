@@ -47,10 +47,6 @@ const (
 	// Number of pull requests closed without being merged.
 	// Instrument: counter, Unit: {pr}, Stability: development
 	MetricGitHubPrClosed = "github.pr.closed"
-// MetricGitHubPrCount is the metric name for github.pr.count.
-	// Number of open pull requests grouped by state and label.
-	// Instrument: updowncounter, Unit: {pr}, Stability: development
-	MetricGitHubPrCount = "github.pr.count"
 // MetricGitHubPrCreated is the metric name for github.pr.created.
 	// Number of pull requests created.
 	// Instrument: counter, Unit: {pr}, Stability: development
@@ -111,6 +107,10 @@ const (
 	// Number of pull requests in each section of the Renovate dependency dashboard.
 	// Instrument: gauge, Unit: {pr}, Stability: development
 	MetricRenovateDashboardQueue = "renovate.dashboard.queue"
+// MetricVCSChangeCount is the metric name for vcs.change.count.
+	// The number of open changes (pull requests) in a repository, by state and label.
+	// Instrument: updowncounter, Unit: {change}, Stability: release_candidate
+	MetricVCSChangeCount = "vcs.change.count"
 
 )
 
@@ -134,7 +134,6 @@ var Metrics = []MetricDef{
 	{Name: MetricGitHubPrChecks, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricGitHubPrCloseDuration, Instrument: "histogram", Unit: "s"},
 	{Name: MetricGitHubPrClosed, Instrument: "counter", Unit: "{pr}"},
-	{Name: MetricGitHubPrCount, Instrument: "updowncounter", Unit: "{pr}"},
 	{Name: MetricGitHubPrCreated, Instrument: "counter", Unit: "{pr}"},
 	{Name: MetricGitHubPrLinesAdded, Instrument: "histogram", Unit: "{line}"},
 	{Name: MetricGitHubPrLinesRemoved, Instrument: "histogram", Unit: "{line}"},
@@ -160,4 +159,5 @@ var Metrics = []MetricDef{
 	{Name: "http.client.request.duration", Instrument: "histogram", Unit: "s"},
 	{Name: MetricRenovateDashboardParseError, Instrument: "gauge", Unit: "{error}"},
 	{Name: MetricRenovateDashboardQueue, Instrument: "gauge", Unit: "{pr}"},
+	{Name: MetricVCSChangeCount, Instrument: "updowncounter", Unit: "{change}"},
 }

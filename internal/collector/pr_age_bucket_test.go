@@ -10,7 +10,7 @@ import (
 
 const (
 	ageRepoPrefix = tgtRepo + "github.pr.age_bucket="
-	ageRepoSuffix = ",github.repo=repo"
+	ageRepoSuffix = "," + orgRepo
 )
 
 // ageSeries is the key of a github.pr.age_bucket point; attributes encode
@@ -36,7 +36,7 @@ func ageNodes(now time.Time) []collector.ExportedPRNode {
 }
 
 // Open PRs are counted per age bucket with the state and label points of
-// github.pr.count; closed and merged PRs and empty buckets have no point.
+// vcs.change.count; closed and merged PRs and empty buckets have no point.
 func TestPRCollector_AgeBucket(t *testing.T) {
 	now := time.Now()
 	rm := collectPRs(t, ageNodes(now), false, sinceAll(oneRepo, now.Add(-time.Hour)), now)
@@ -54,7 +54,7 @@ func TestPRCollector_AgeBucket(t *testing.T) {
 }
 
 // The gauge is split by state and label only: github.pr.author leaves its
-// series as they are, and the series of github.pr.count are unchanged.
+// series as they are, and the series of vcs.change.count are unchanged.
 func TestPRCollector_AgeBucketIgnoresAuthor(t *testing.T) {
 	now := time.Now()
 	since := sinceAll(oneRepo, now.Add(-time.Hour))
@@ -62,11 +62,11 @@ func TestPRCollector_AgeBucketIgnoresAuthor(t *testing.T) {
 	on := collectPRs(t, ageNodes(now), true, since, now)
 
 	assertSeries(t, on, semconv.MetricGitHubPrOpenByAge, intSeries(t, off, semconv.MetricGitHubPrOpenByAge))
-	assertSeries(t, off, semconv.MetricGitHubPrCount, map[string]int64{
-		tgtRepo + "github.pr.state=open,github.repo=repo":                           4,
-		tgtRepo + "github.pr.label=renovate,github.pr.state=open,github.repo=repo":  2,
-		tgtRepo + "github.pr.label=automerge,github.pr.state=open,github.repo=repo": 1,
-		tgtRepo + "github.pr.state=draft,github.repo=repo":                          1,
-		tgtRepo + "github.pr.label=renovate,github.pr.state=draft,github.repo=repo": 1,
+	assertSeries(t, off, semconv.MetricVCSChangeCount, map[string]int64{
+		tgtRepo + "vcs.change.state=open," + orgRepo + "," + repoURL:                           4,
+		tgtRepo + "github.pr.label=renovate,vcs.change.state=open," + orgRepo + "," + repoURL:  2,
+		tgtRepo + "github.pr.label=automerge,vcs.change.state=open," + orgRepo + "," + repoURL: 1,
+		tgtRepo + "vcs.change.state=wip," + orgRepo + "," + repoURL:                            1,
+		tgtRepo + "github.pr.label=renovate,vcs.change.state=wip," + orgRepo + "," + repoURL:   1,
 	})
 }

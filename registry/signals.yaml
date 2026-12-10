@@ -2,29 +2,39 @@ file_format: definition/2
 metrics:
   # ── GitHub Pull Request Metrics ────────────────────────────────────────────
 
-  - name: github.pr.count
+  # The open pull request count is the OTel semantic conventions metric
+  # vcs.change.count (v1.45.0: updowncounter, unit {change}), declared here
+  # rather than imported: a weaver live-check of an imported metric takes the
+  # upstream definition, which has neither the project attributes below nor a
+  # place for the vcs.repository entity it associates (see
+  # openspec/specs/weaver-schema/spec.md).
+  - name: vcs.change.count
     instrument: updowncounter
     annotations:
       prometheus:
-        name: github.pr.count
+        name: vcs.change.count
         type: gauge
-    unit: "{pr}"
-    stability: development
+    unit: "{change}"
+    stability: release_candidate
     requirement_level: recommended
-    brief: Number of open pull requests grouped by state and label.
+    brief: The number of open changes (pull requests) in a repository, by state and label.
     note: >
-      Counts open PRs only; the github.pr.state attribute is open or draft.
-      Closed and merged volumes come from the github.pr.closed and
-      github.pr.merged counters. Use the github.pr.label attribute for label
-      breakdown.
+      Counts open pull requests only; vcs.change.state is open or wip (a draft
+      pull request). Closed and merged volumes come from the github.pr.closed
+      and github.pr.merged counters. Use the github.pr.label attribute for
+      label breakdown. vcs.repository.url.full is the web URL of the
+      repository on its own host, so a GitHub Enterprise target reports its
+      own host.
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
-      - ref: github.pr.state
+      - ref: vcs.repository.url.full
+        requirement_level: required
+      - ref: vcs.change.state
         requirement_level: required
       - ref: github.pr.label
         requirement_level:
@@ -48,9 +58,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
 
   - name: github.pr.close.duration
@@ -69,9 +79,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.author
         requirement_level: opt_in
@@ -92,9 +102,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.author
         requirement_level: opt_in
@@ -115,9 +125,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.author
         requirement_level: opt_in
@@ -138,9 +148,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.author
         requirement_level: opt_in
@@ -161,9 +171,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.author
         requirement_level: opt_in
@@ -184,9 +194,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.author
         requirement_level: opt_in
@@ -210,9 +220,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.author
         requirement_level: opt_in
@@ -233,9 +243,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.review_status
         requirement_level: required
@@ -253,15 +263,15 @@ metrics:
     note: >
       The age is the time since creation when the open scan reads the pull
       request. A bucket with no pull request has no data point. Counts open and
-      draft pull requests, like github.pr.count, with the same state and label
-      dimensions; unlike github.pr.age, which is the age in seconds of the
+      draft pull requests, like vcs.change.count, with the same label dimension
+      and with github.pr.state (open or draft) for the state; unlike github.pr.age, which is the age in seconds of the
       oldest one.
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.state
         requirement_level: required
@@ -284,13 +294,14 @@ metrics:
     note: >
       Recorded only when the target sets collection.pr_checks. Counts open and
       draft pull requests, with the state and label dimensions of
-      github.pr.count. A combination with no pull request has no data point.
+      vcs.change.count, except that github.pr.state is open or draft. A
+      combination with no pull request has no data point.
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.pr.state
         requirement_level: required
@@ -321,9 +332,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.issue.state
         requirement_level:
@@ -345,9 +356,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
 
   # ── GitHub Dependabot Alert Metrics ────────────────────────────────────────
@@ -369,9 +380,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.dependabot.alert.severity
         requirement_level: required
@@ -397,9 +408,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: github.dependabot.alert.severity
         requirement_level: required
@@ -421,9 +432,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
 
   # ── Renovate Dashboard Metrics ─────────────────────────────────────────────
@@ -447,9 +458,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
       - ref: renovate.dashboard.section
         requirement_level: required
@@ -473,9 +484,9 @@ metrics:
     attributes:
       - ref: exporter.target
         requirement_level: required
-      - ref: github.org
+      - ref: vcs.owner.name
         requirement_level: required
-      - ref: github.repo
+      - ref: vcs.repository.name
         requirement_level: required
 
   # ── Exporter Self-Metrics ──────────────────────────────────────────────────

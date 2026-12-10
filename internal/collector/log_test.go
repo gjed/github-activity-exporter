@@ -94,11 +94,11 @@ func TestLog_FailuresCarryTheirUnitSpan(t *testing.T) {
 		if s.Name() != spanName || s.Status().Code != codes.Error {
 			t.Errorf("%q logged in span %s (status %v), want a failed %s", r.msg, s.Name(), s.Status().Code, spanName)
 		}
-		if spanName == sc.SpanGitHubExporterRepo && attrsOf(s)[sc.AttrGitHubRepo].AsString() != r.attrs[sc.AttrGitHubRepo] {
-			t.Errorf("%q for repo %s logged in the span of repo %s", r.msg, r.attrs[sc.AttrGitHubRepo], attrsOf(s)[sc.AttrGitHubRepo].AsString())
+		if spanName == sc.SpanGitHubExporterRepo && attrsOf(s)[sc.AttrVCSRepositoryName].AsString() != r.attrs[sc.AttrVCSRepositoryName] {
+			t.Errorf("%q for repo %s logged in the span of repo %s", r.msg, r.attrs[sc.AttrVCSRepositoryName], attrsOf(s)[sc.AttrVCSRepositoryName].AsString())
 		}
-		if r.attrs[sc.AttrExporterTarget] != "tgt" || r.attrs[sc.AttrGitHubOrg] != "org" || r.attrs[sc.AttrGitHubRepo] == "" {
-			t.Errorf("%q attributes %v, want exporter.target, github.org, github.repo", r.msg, r.attrs)
+		if r.attrs[sc.AttrExporterTarget] != "tgt" || r.attrs[sc.AttrVCSOwnerName] != "org" || r.attrs[sc.AttrVCSRepositoryName] == "" {
+			t.Errorf("%q attributes %v, want exporter.target, vcs.owner.name, vcs.repository.name", r.msg, r.attrs)
 		}
 		for _, old := range []string{"target", "repo"} {
 			if _, ok := r.attrs[old]; ok {
