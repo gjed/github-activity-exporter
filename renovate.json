@@ -67,20 +67,6 @@
     },
     {
       "customType": "regex",
-      "description": "Track Weaver version used in workflow files",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/.*\\.yml$/",
-        "/^\\.github/workflows/.*\\.yaml$/"
-      ],
-      "matchStrings": [
-        "weaver-version: \"(?<currentValue>[^\"]+)\"\\s*# weaver"
-      ],
-      "depNameTemplate": "open-telemetry/weaver",
-      "datasourceTemplate": "github-releases",
-      "versioningTemplate": "semver"
-    },
-    {
-      "customType": "regex",
       "description": "Track versions in the Makefile, pinned with a `# renovate:` comment: the Weaver version and the Prometheus image tag, which the integration and e2e tests read from there because Renovate ignores tests/",
       "managerFilePatterns": [
         "/^Makefile$/"
