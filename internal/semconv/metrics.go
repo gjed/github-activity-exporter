@@ -27,6 +27,14 @@ const (
 	// Number of GitHub issues grouped by state and label.
 	// Instrument: updowncounter, Unit: {issue}, Stability: development
 	MetricGitHubIssueCount = "github.issue.count"
+// MetricGitHubMilestoneDue is the metric name for github.milestone.due.
+	// Due date of the milestone, in seconds since the Unix epoch.
+	// Instrument: gauge, Unit: s, Stability: development
+	MetricGitHubMilestoneDue = "github.milestone.due"
+// MetricGitHubMilestoneItems is the metric name for github.milestone.items.
+	// Number of issues and pull requests of a milestone, by kind and state.
+	// Instrument: gauge, Unit: {item}, Stability: development
+	MetricGitHubMilestoneItems = "github.milestone.items"
 // MetricGitHubPrAge is the metric name for github.pr.age.
 	// Age of an open pull request in seconds (time since creation).
 	// Instrument: gauge, Unit: s, Stability: development
@@ -153,6 +161,8 @@ var Metrics = []MetricDef{
 	{Name: MetricGitHubDependabotAlertsEnabled, Instrument: "gauge", Unit: "1"},
 	{Name: MetricGitHubIssueAge, Instrument: "gauge", Unit: "s"},
 	{Name: MetricGitHubIssueCount, Instrument: "updowncounter", Unit: "{issue}"},
+	{Name: MetricGitHubMilestoneDue, Instrument: "gauge", Unit: "s"},
+	{Name: MetricGitHubMilestoneItems, Instrument: "gauge", Unit: "{item}"},
 	{Name: MetricGitHubPrAge, Instrument: "gauge", Unit: "s"},
 	{Name: MetricGitHubPrAutomerged, Instrument: "counter", Unit: "{pr}"},
 	{Name: MetricGitHubPrChecks, Instrument: "gauge", Unit: "{pr}"},

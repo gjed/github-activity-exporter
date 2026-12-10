@@ -582,6 +582,67 @@ metrics:
       - ref: github.repo.template
         requirement_level: required
 
+  # ── GitHub Milestone Metrics ───────────────────────────────────────────────
+
+  - name: github.milestone.items
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.milestone.items
+        type: gauge
+    unit: "{item}"
+    stability: development
+    requirement_level: opt_in
+    brief: Number of issues and pull requests of a milestone, by kind and state.
+    note: >
+      Recorded only when the target sets collection.milestones, for each open
+      milestone and each milestone closed in the last 30 days: five data
+      points per milestone (issues open and closed, pull requests open,
+      closed and merged), 0 for a state with no item. The series of a
+      milestone end 30 days after it closes, and when it is deleted.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: github.milestone.number
+        requirement_level: required
+      - ref: github.milestone.title
+        requirement_level: required
+      - ref: github.milestone.item.kind
+        requirement_level: required
+      - ref: github.milestone.item.state
+        requirement_level: required
+
+  - name: github.milestone.due
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.milestone.due
+        type: gauge
+    unit: s
+    stability: development
+    requirement_level: opt_in
+    brief: Due date of the milestone, in seconds since the Unix epoch.
+    note: >
+      Recorded only when the target sets collection.milestones, for each open
+      milestone and each milestone closed in the last 30 days that has a due
+      date; a milestone without one has no data point. A milestone is overdue
+      when time() - due is positive.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: github.milestone.number
+        requirement_level: required
+      - ref: github.milestone.title
+        requirement_level: required
+
   # ── Renovate Dashboard Metrics ─────────────────────────────────────────────
 
   - name: renovate.dashboard.queue
