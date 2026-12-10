@@ -21,15 +21,34 @@ case "$OS" in
   *) echo "Unsupported OS: $OS" >&2; exit 1 ;;
 esac
 
-TARBALL="weaver-${ARCH}-${SUFFIX}.tar.gz"
+ASSET="weaver-${ARCH}-${SUFFIX}"
+TARBALL="${ASSET}.tar.xz"
 URL="https://github.com/open-telemetry/weaver/releases/download/v${VERSION}/${TARBALL}"
 
 DEST="${WEAVER_INSTALL_DIR:-/usr/local/bin}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+fetch() {
+  curl -fsSL "$1" -o "$2" || { echo "Failed to download $1" >&2; exit 1; }
+}
+
 echo "Downloading Weaver v${VERSION} from ${URL}..."
-curl -fsSL "$URL" -o "$TMP/$TARBALL"
-tar -xzf "$TMP/$TARBALL" -C "$TMP"
-install -m 755 "$TMP/weaver" "$DEST/weaver"
-echo "Installed: $(weaver --version)"
+fetch "$URL" "$TMP/$TARBALL"
+fetch "${URL}.sha256" "$TMP/$TARBALL.sha256"
+
+# The .sha256 asset holds "<hash> *<file name>"; keep the hash only.
+EXPECTED="$(awk '{print $1; exit}' "$TMP/$TARBALL.sha256")"
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "$TMP/$TARBALL" | awk '{print $1}')"
+else
+  ACTUAL="$(shasum -a 256 "$TMP/$TARBALL" | awk '{print $1}')"
+fi
+if [ -z "$EXPECTED" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
+  echo "Checksum did not match for ${TARBALL}: expected ${EXPECTED:-<none>}, got ${ACTUAL}" >&2
+  exit 1
+fi
+
+tar -xJf "$TMP/$TARBALL" -C "$TMP"
+install -m 755 "$TMP/$ASSET/weaver" "$DEST/weaver"
+echo "Installed: $("$DEST/weaver" --version)"
