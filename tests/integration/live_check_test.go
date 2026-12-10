@@ -25,7 +25,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -39,12 +38,24 @@ import (
 )
 
 // weaverImage is the image every live-check test runs. Its version is
-// WEAVER_VERSION in the Makefile, the one pin besides the CI ones that Renovate
-// tracks: Renovate ignores tests/ by default, so a pin here would go stale.
+// WEAVER_VERSION in the Makefile, which Renovate tracks through a `# renovate:`
+// comment (as it does PROMETHEUS_VERSION for the e2e image): Renovate ignores
+// tests/ by default, so a pin here would go stale.
 var weaverImage = "otel/weaver:v" + makefileWeaverVersion()
 
+// repoRoot returns the repository root. go test runs the binary in its package
+// directory, tests/integration, so the root is two levels up. The build-time
+// source path is no use here: -trimpath rewrites it to the module path.
+func repoRoot() string {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		panic(fmt.Sprintf("resolve repository root: %v", err))
+	}
+	return root
+}
+
 func makefileWeaverVersion() string {
-	makefile, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	makefile, err := os.ReadFile(filepath.Join(repoRoot(), "Makefile"))
 	if err != nil {
 		panic(fmt.Sprintf("read Makefile for WEAVER_VERSION: %v", err))
 	}
@@ -345,13 +356,7 @@ type weaverRunner struct {
 func requireWeaverRunner(t *testing.T) weaverRunner {
 	t.Helper()
 
-	// Locate the registry/ directory relative to this test file.
-	_, thisFile, _, _ := runtime.Caller(0)
-	repoRoot := filepath.Join(filepath.Dir(thisFile), "..", "..")
-	registryDir, err := filepath.Abs(filepath.Join(repoRoot, "registry"))
-	if err != nil {
-		t.Fatalf("resolve registry path: %v", err)
-	}
+	registryDir := filepath.Join(repoRoot(), "registry")
 
 	// Prefer Docker.
 	if dockerBin, err := exec.LookPath("docker"); err == nil {

@@ -16,7 +16,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -250,10 +249,15 @@ func runExporter(t *testing.T, cfg string, env ...string) *exporterRun {
 	return &exporterRun{cmd: cmd, exited: exited, out: out}
 }
 
-// repoRoot returns the repository root, found from this file's location.
+// repoRoot returns the repository root. go test runs the binary in its package
+// directory, tests/e2e, so the root is two levels up. The build-time source
+// path is no use here: -trimpath rewrites it to the module path.
 func repoRoot() string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		panic(fmt.Sprintf("resolve repository root: %v", err))
+	}
+	return root
 }
 
 // freePort returns a currently free TCP port on 127.0.0.1.
