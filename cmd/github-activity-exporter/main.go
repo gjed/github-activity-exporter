@@ -365,12 +365,18 @@ func buildTargetRunner(
 		return nil, fmt.Errorf("build repo metadata collector: %w", err)
 	}
 
+	mileColl, err := newMilestoneCollector(t, ghc, otelMeter, logger, limiter, tracing.tracer)
+	if err != nil {
+		return nil, fmt.Errorf("build milestone collector: %w", err)
+	}
+
 	r, err := collector.NewRunner(t, disc, collector.RunnerCollectors{
 		PR:           prColl,
 		Issue:        issColl,
 		Dashboard:    dashColl,
 		Dependabot:   depColl,
 		RepoMetadata: repoColl,
+		Milestones:   mileColl,
 	}, otelMeter, logger, opts...)
 	if err != nil {
 		return nil, err
@@ -470,6 +476,30 @@ func newRepoMetadataCollector(
 		return nil, nil
 	}
 	return collector.NewRepoMetadataCollector(
+		gql,
+		meter,
+		logger,
+		collector.WithGraphQLBatchSize(t.BatchSize()),
+		collector.WithLimiter(limiter),
+		collector.WithTracer(tracer),
+	)
+}
+
+// newMilestoneCollector builds the milestone collector, or returns nil when
+// the target does not set collection.milestones; the Runner skips a nil
+// collector.
+func newMilestoneCollector(
+	t config.Target,
+	gql collector.RawGraphQLClient,
+	meter metric.Meter,
+	logger *slog.Logger,
+	limiter *collector.Limiter,
+	tracer trace.Tracer,
+) (*collector.MilestoneCollector, error) {
+	if !t.Milestones() {
+		return nil, nil
+	}
+	return collector.NewMilestoneCollector(
 		gql,
 		meter,
 		logger,
