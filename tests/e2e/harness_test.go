@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -23,9 +24,22 @@ import (
 )
 
 // promImage is the Prometheus 3.x image the e2e runs against, with UTF-8 names
-// (the 3.x default) and the OTLP NoTranslation strategy set in its config.
-// renovate: datasource=docker depName=prom/prometheus
-const promImage = "prom/prometheus:v3.16.0"
+// (the 3.x default) and the OTLP NoTranslation strategy set in its config. Its
+// tag is PROMETHEUS_VERSION in the Makefile: Renovate ignores tests/ by default,
+// so a pin here would go stale.
+var promImage = "prom/prometheus:" + makefilePrometheusVersion()
+
+func makefilePrometheusVersion() string {
+	makefile, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		panic(fmt.Sprintf("read Makefile for PROMETHEUS_VERSION: %v", err))
+	}
+	m := regexp.MustCompile(`(?m)^PROMETHEUS_VERSION\s*\?=\s*(\S+)`).FindSubmatch(makefile)
+	if m == nil {
+		panic("PROMETHEUS_VERSION not found in Makefile")
+	}
+	return string(m[1])
+}
 
 // otlpMetricsPath is the Prometheus OTLP receiver path.
 const otlpMetricsPath = "/api/v1/otlp/v1/metrics"

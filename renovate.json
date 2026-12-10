@@ -81,24 +81,14 @@
     },
     {
       "customType": "regex",
-      "description": "Track the Weaver version in the Makefile, pinned with a `# renovate:` comment; the live-check integration test reads it from there because Renovate ignores tests/",
+      "description": "Track versions in the Makefile, pinned with a `# renovate:` comment: the Weaver version and the Prometheus image tag, which the integration and e2e tests read from there because Renovate ignores tests/",
       "managerFilePatterns": [
         "/^Makefile$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[A-Z_]+ \\?= (?<currentValue>[0-9][^\\s]*)"
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[A-Z_]+ \\?= (?<currentValue>v?[0-9][^\\s]*)"
       ],
       "versioningTemplate": "semver"
-    },
-    {
-      "customType": "regex",
-      "description": "Track Docker images pinned with a `// renovate:` comment in the e2e tests",
-      "managerFilePatterns": [
-        "/^tests/e2e/.*\\.go$/"
-      ],
-      "matchStrings": [
-        "// renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[^\\n]*\"\\S+?:(?<currentValue>[^\"]+)\""
-      ]
     }
   ]
 }

@@ -5,6 +5,11 @@ CMD           := ./cmd/github-activity-exporter
 WEAVER_VERSION ?= 0.29.0
 WEAVER_IMAGE   ?= otel/weaver:v$(WEAVER_VERSION)
 
+# The Prometheus image tag the e2e tests run against; they read it from here
+# because Renovate ignores tests/.
+# renovate: datasource=docker depName=prom/prometheus
+PROMETHEUS_VERSION ?= v3.16.0
+
 # Prefer Docker when available, fall back to local binary.
 # Override: make generate WEAVER_USE_DOCKER=0
 WEAVER_USE_DOCKER ?= $(shell docker info >/dev/null 2>&1 && echo 1 || echo 0)
