@@ -49,6 +49,8 @@ targets:
         include_repos: []
         exclude_repos: []
         include_archived: false
+        include_topics: []        # at least one of these GitHub topics
+        exclude_topics: []        # none of these GitHub topics
     repos:
       - other-owner/some-repo
     discovery:
@@ -86,7 +88,9 @@ Quote logins that contain brackets in flow lists: `authors: ["renovate[bot]"]`. 
 | PAT of another user                 | public only              |
 | GitHub App installed on the account | the installation's repos |
 
-`include_repos`, `exclude_repos` and `include_archived` apply to user accounts as to organizations. An `orgs` entry that names no existing account fails discovery with an error naming the target and the owner.
+`include_repos`, `exclude_repos`, `include_topics`, `exclude_topics` and `include_archived` apply to user accounts as to organizations. An `orgs` entry that names no existing account fails discovery with an error naming the target and the owner.
+
+A discovered repo is selected only if it passes every rule: not archived (unless `include_archived`), not a fork, matching `include_repos` and not `exclude_repos`, having at least one `include_topics` topic when that list is set, and none of the `exclude_topics` topics. Topics match exactly and case-insensitively, without globs; a repo with no topics fails a non-empty `include_topics`. Topics come from the repo lists discovery already reads, so they cost no extra API call, and a topic added or removed takes effect at the next `discovery.refresh_interval`. Repos listed under `repos` are never filtered by topic.
 
 ## Renovate preset
 
