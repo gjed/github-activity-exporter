@@ -151,6 +151,53 @@ func TestRepoMetadataCollectorRunsOnlyWhenEnabled(t *testing.T) {
 	}
 }
 
+// The milestone collector is built, and reads repos, only for a target that
+// sets collection.milestones.
+func TestMilestoneCollectorRunsOnlyWhenEnabled(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		reader := sdkmetric.NewManualReader()
+		meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("test")
+		client := &collector.FixtureMilestoneClient{Repos: map[string]collector.FixtureMilestoneRepo{"repo": {
+			Milestones: []collector.FixtureMilestone{{Number: 1, Title: "v1", OpenIssues: 2}},
+		}}}
+		on := enabled
+		target := config.Target{Name: "tgt", Collection: config.TargetCollection{Milestones: &on}}
+
+		coll, err := newMilestoneCollector(target, client, meter, nil, nil, nil)
+		if err != nil {
+			t.Fatalf("enabled=%v: newMilestoneCollector: %v", enabled, err)
+		}
+		if (coll != nil) != enabled {
+			t.Fatalf("enabled=%v: collector built = %v", enabled, coll != nil)
+		}
+
+		r, err := collector.NewRunner(target, oneRepoSource{}, collector.RunnerCollectors{Milestones: coll}, meter, nil)
+		if err != nil {
+			t.Fatalf("enabled=%v: NewRunner: %v", enabled, err)
+		}
+		r.RunOnce(context.Background())
+
+		if got := len(client.Requests()) > 0; got != enabled {
+			t.Errorf("enabled=%v: milestones requested = %v (%d calls)", enabled, got, len(client.Requests()))
+		}
+		var rm metricdata.ResourceMetrics
+		if err := reader.Collect(context.Background(), &rm); err != nil {
+			t.Fatalf("Collect: %v", err)
+		}
+		var series []string
+		for _, sm := range rm.ScopeMetrics {
+			for _, m := range sm.Metrics {
+				if strings.HasPrefix(m.Name, "github.milestone.") {
+					series = append(series, m.Name)
+				}
+			}
+		}
+		if got := len(series) > 0; got != enabled {
+			t.Errorf("enabled=%v: github.milestone.* metrics = %v", enabled, series)
+		}
+	}
+}
+
 // dashboardIssueClient serves one Renovate Dependency Dashboard issue.
 func dashboardIssueClient() *collector.FixtureIssueClient {
 	return &collector.FixtureIssueClient{Issues: []collector.ExportedIssueNode{{
