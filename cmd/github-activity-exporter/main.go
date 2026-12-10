@@ -360,11 +360,17 @@ func buildTargetRunner(
 		return nil, fmt.Errorf("build dependabot collector: %w", err)
 	}
 
+	repoColl, err := newRepoMetadataCollector(t, ghc, otelMeter, logger, limiter, tracing.tracer)
+	if err != nil {
+		return nil, fmt.Errorf("build repo metadata collector: %w", err)
+	}
+
 	r, err := collector.NewRunner(t, disc, collector.RunnerCollectors{
-		PR:         prColl,
-		Issue:      issColl,
-		Dashboard:  dashColl,
-		Dependabot: depColl,
+		PR:           prColl,
+		Issue:        issColl,
+		Dashboard:    dashColl,
+		Dependabot:   depColl,
+		RepoMetadata: repoColl,
 	}, otelMeter, logger, opts...)
 	if err != nil {
 		return nil, err
@@ -440,6 +446,30 @@ func newDependabotCollector(
 		return nil, nil
 	}
 	return collector.NewDependabotCollector(
+		gql,
+		meter,
+		logger,
+		collector.WithGraphQLBatchSize(t.BatchSize()),
+		collector.WithLimiter(limiter),
+		collector.WithTracer(tracer),
+	)
+}
+
+// newRepoMetadataCollector builds the repo metadata collector, or returns nil
+// when the target does not set collection.repo_metadata; the Runner skips a
+// nil collector.
+func newRepoMetadataCollector(
+	t config.Target,
+	gql collector.RawGraphQLClient,
+	meter metric.Meter,
+	logger *slog.Logger,
+	limiter *collector.Limiter,
+	tracer trace.Tracer,
+) (*collector.RepoMetadataCollector, error) {
+	if !t.RepoMetadata() {
+		return nil, nil
+	}
+	return collector.NewRepoMetadataCollector(
 		gql,
 		meter,
 		logger,
