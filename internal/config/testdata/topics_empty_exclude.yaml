@@ -1,0 +1,11 @@
+export:
+  otlp:
+    endpoint: http://localhost:4318
+targets:
+  - name: topics
+    auth:
+      token: ghp_test
+    orgs:
+      - org: orgA
+        exclude_topics:
+          - ""

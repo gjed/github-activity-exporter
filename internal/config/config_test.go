@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -790,6 +791,32 @@ func TestLoad(t *testing.T) {
 					t.Errorf("orgB config wrong: %+v", orgs[1])
 				}
 			},
+		},
+		{
+			name: "topic selection keys load",
+			file: "testdata/topics.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				orgs := cfg.Targets[0].Orgs
+				if !slices.Equal(orgs[0].IncludeTopics, []string{"monitored", "Team-A"}) || !slices.Equal(orgs[0].ExcludeTopics, []string{"no-metrics"}) {
+					t.Errorf("orgA topics wrong: %+v", orgs[0])
+				}
+				if len(orgs[1].IncludeTopics) != 0 || len(orgs[1].ExcludeTopics) != 0 {
+					t.Errorf("orgB topics should be empty: %+v", orgs[1])
+				}
+			},
+		},
+		{
+			name:        "empty include topic is error",
+			file:        "testdata/topics_empty_include.yaml",
+			wantErr:     true,
+			errContains: `target "topics": org "orgA": include_topics must not contain an empty topic`,
+		},
+		{
+			name:        "empty exclude topic is error",
+			file:        "testdata/topics_empty_exclude.yaml",
+			wantErr:     true,
+			errContains: `target "topics": org "orgA": exclude_topics must not contain an empty topic`,
 		},
 	}
 

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -303,6 +304,10 @@ type OrgConfig struct {
 	IncludeRepos    []string `mapstructure:"include_repos"`
 	ExcludeRepos    []string `mapstructure:"exclude_repos"`
 	IncludeArchived bool     `mapstructure:"include_archived"`
+	// IncludeTopics keeps repos that have at least one of these topics when non-empty.
+	IncludeTopics []string `mapstructure:"include_topics"`
+	// ExcludeTopics drops repos that have any of these topics.
+	ExcludeTopics []string `mapstructure:"exclude_topics"`
 }
 
 // Discovery holds global discovery settings for a target.
@@ -542,12 +547,30 @@ func validate(cfg *Config) error {
 			return fmt.Errorf("target %q: must specify at least one org or explicit repo", t.Name)
 		}
 
+		if err := validateTopics(t); err != nil {
+			return err
+		}
+
 		if n := t.BatchSize(); n < 1 || n > MaxGraphQLBatchSize {
 			return fmt.Errorf("target %q: graphql_batch_size must be between 1 and %d, got %d", t.Name, MaxGraphQLBatchSize, n)
 		}
 
 		if p := t.Collection.Concurrency; p != nil && (*p < 1 || *p > MaxConcurrency) {
 			return fmt.Errorf("target %q: collection.concurrency must be between 1 and %d, got %d", t.Name, MaxConcurrency, *p)
+		}
+	}
+	return nil
+}
+
+// validateTopics rejects empty topic strings: an empty include topic would
+// silently drop every repo.
+func validateTopics(t Target) error {
+	for _, o := range t.Orgs {
+		if slices.Contains(o.IncludeTopics, "") {
+			return fmt.Errorf("target %q: org %q: include_topics must not contain an empty topic", t.Name, o.Org)
+		}
+		if slices.Contains(o.ExcludeTopics, "") {
+			return fmt.Errorf("target %q: org %q: exclude_topics must not contain an empty topic", t.Name, o.Org)
 		}
 	}
 	return nil
