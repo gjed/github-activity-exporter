@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -367,7 +368,8 @@ func (d *Discoverer) listInstallation(ctx context.Context, owner string) ([]*git
 	return all, nil
 }
 
-// filter applies archived/fork exclusion and the include/exclude globs.
+// filter applies archived/fork exclusion, the include/exclude globs and the
+// include/exclude topics.
 func (d *Discoverer) filter(ctx context.Context, orgCfg config.OrgConfig, all []*github.Repository) []Repo {
 	var repos []Repo
 	for _, r := range all {
@@ -395,6 +397,16 @@ func (d *Discoverer) filter(ctx context.Context, orgCfg config.OrgConfig, all []
 			continue
 		}
 
+		// Apply topic filters.
+		if len(orgCfg.IncludeTopics) > 0 && !hasAnyTopic(r.Topics, orgCfg.IncludeTopics) {
+			d.logger.DebugContext(ctx, "excluding repo (no include topic)", semconv.AttrVCSOwnerName, r.GetOwner().GetLogin(), semconv.AttrVCSRepositoryName, r.GetName(), "include_topics", orgCfg.IncludeTopics)
+			continue
+		}
+		if topic, ok := findTopic(r.Topics, orgCfg.ExcludeTopics); ok {
+			d.logger.DebugContext(ctx, "excluding repo (has exclude topic)", semconv.AttrVCSOwnerName, r.GetOwner().GetLogin(), semconv.AttrVCSRepositoryName, r.GetName(), "topic", topic)
+			continue
+		}
+
 		repos = append(repos, Repo{
 			Owner:    orgCfg.Org,
 			Name:     name,
@@ -402,6 +414,22 @@ func (d *Discoverer) filter(ctx context.Context, orgCfg config.OrgConfig, all []
 		})
 	}
 	return repos
+}
+
+// findTopic returns the first of wanted that repoTopics contains, comparing
+// case-insensitively.
+func findTopic(repoTopics, wanted []string) (string, bool) {
+	for _, w := range wanted {
+		if slices.ContainsFunc(repoTopics, func(t string) bool { return strings.EqualFold(t, w) }) {
+			return w, true
+		}
+	}
+	return "", false
+}
+
+func hasAnyTopic(repoTopics, wanted []string) bool {
+	_, ok := findTopic(repoTopics, wanted)
+	return ok
 }
 
 // parseExplicitRepos converts "owner/name" strings into Repo values.
