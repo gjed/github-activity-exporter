@@ -134,6 +134,7 @@ type mockGitHub struct {
 	fixturePRs    map[string][]gqlPR
 	fixtureIss    map[string][]gqlIssue
 	fixtureAlerts map[string]gqlAlertRepo
+	fixtureRepos  map[string]gqlRepoMetadata
 
 	mu           sync.Mutex
 	nextNumber   int
@@ -152,6 +153,7 @@ func newMockGitHub(t *testing.T) *mockGitHub {
 		fixturePRs:        fixturePRs(now),
 		fixtureIss:        fixtureIssues(now),
 		fixtureAlerts:     fixtureAlerts(now),
+		fixtureRepos:      fixtureRepoMetadata(),
 		eventPRs:          make(map[string][]gqlPR),
 		nextNumber:        1000,
 		InstallationToken: "ghs_e2e",
@@ -395,6 +397,8 @@ func (m *mockGitHub) batch(w http.ResponseWriter, body []byte) bool {
 		case strings.Contains(req.Query, "vulnerabilityAlerts(first: 100, states: OPEN, after: $cursor)"):
 			cursor, _ := req.Variables["cursor"].(string)
 			data[alias] = m.alerts(fullName, cursor)
+		case strings.Contains(req.Query, "stargazerCount"):
+			data[alias] = m.fixtureRepos[fullName]
 		default:
 			return false
 		}
@@ -535,6 +539,50 @@ func fixtureAlerts(now time.Time) map[string]gqlAlertRepo {
 			newGQLAlert(now.Add(-100*24*time.Hour), "LOW", "PIP", "RUNTIME"),
 		}},
 		e2eOrg + "/repo-b": {Disabled: true},
+	}
+}
+
+// gqlRepoMetadata is a fixture repo's metadata, as the repo metadata query's
+// selection returns it.
+type gqlRepoMetadata struct {
+	StargazerCount int              `json:"stargazerCount"`
+	ForkCount      int              `json:"forkCount"`
+	Watchers       gqlTotal         `json:"watchers"`
+	DiskUsage      int              `json:"diskUsage"`
+	Visibility     string           `json:"visibility"`
+	IsArchived     bool             `json:"isArchived"`
+	IsTemplate     bool             `json:"isTemplate"`
+	Languages      gqlLanguageEdges `json:"languages"`
+}
+
+type gqlTotal struct {
+	TotalCount int `json:"totalCount"`
+}
+
+type gqlLanguageEdges struct {
+	Edges []gqlLanguageEdge `json:"edges"`
+}
+
+type gqlLanguageEdge struct {
+	Size int     `json:"size"`
+	Node gqlName `json:"node"`
+}
+
+// fixtureRepoMetadata are the repo metadata per repo: repo-a is public with
+// two languages, repo-b is private.
+func fixtureRepoMetadata() map[string]gqlRepoMetadata {
+	return map[string]gqlRepoMetadata{
+		e2eOrg + "/repo-a": {
+			StargazerCount: 42, ForkCount: 7, Watchers: gqlTotal{3}, DiskUsage: 2048, Visibility: "PUBLIC",
+			Languages: gqlLanguageEdges{Edges: []gqlLanguageEdge{
+				{Size: 9000, Node: gqlName{Name: "Go"}},
+				{Size: 600, Node: gqlName{Name: "Shell"}},
+			}},
+		},
+		e2eOrg + "/repo-b": {
+			StargazerCount: 1, ForkCount: 0, Watchers: gqlTotal{1}, DiskUsage: 512, Visibility: "PRIVATE", IsTemplate: true,
+			Languages: gqlLanguageEdges{Edges: []gqlLanguageEdge{{Size: 1200, Node: gqlName{Name: "TypeScript"}}}},
+		},
 	}
 }
 

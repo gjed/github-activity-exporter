@@ -104,6 +104,26 @@
 {% call m.panel(st, "Oldest open issue age by repo", m.brief(ctx, "github.issue.age"), "s") %}
 {{- m.target("A", m.expr(ctx, st, "github.issue.age", "max", by=repo), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
 {% endcall %}
+{#- Empty unless a target sets collection.repo_metadata. -#}
+{{ m.row(st, "Repository") }}
+{% call m.panel(st, "Stars per repo", m.brief(ctx, "github.repo.stars"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.repo.stars", "max", by=repo), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
+{% endcall %}
+{% call m.panel(st, "Forks per repo", m.brief(ctx, "github.repo.forks"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.repo.forks", "max", by=repo), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
+{% endcall %}
+{% call m.panel(st, "Watchers per repo", m.brief(ctx, "github.repo.watchers"), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.repo.watchers", "max", by=repo), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
+{% endcall %}
+{% call m.panel(st, "Disk usage per repo", m.brief(ctx, "github.repo.disk.usage"), "bytes") %}
+{{- m.target("A", m.expr(ctx, st, "github.repo.disk.usage", "max", by=repo), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
+{% endcall %}
+{% call m.panel(st, "Language mix (bytes per language)", m.brief(ctx, "github.repo.language.size", "Sum over the selected repos, the 10 largest languages of each."), "bytes") %}
+{{- m.target("A", m.expr(ctx, st, "github.repo.language.size", "sum", by=["github.repo.language"]), "{{github.repo.language}}") -}}
+{% endcall %}
+{% call m.panel(st, "Repos by visibility", m.brief(ctx, "github.repo.info", "Counts the repos collected, not their size."), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.repo.info", "sum", by=["github.repo.visibility"]), "{{github.repo.visibility}}") -}}
+{% endcall %}
 {#- Scope: the KPI dashboard queries the GitHub data only: the github.* metrics and the OTel vcs.change.count, which is the open PR count. -#}
 {%- for name in st.used -%}
 {%- if not (name is startingwith("github.") or name == "vcs.change.count") %}{{ dashboard_metric_out_of_scope(name) }}{% endif -%}
