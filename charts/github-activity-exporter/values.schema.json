@@ -1,0 +1,192 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "github-activity-exporter Helm chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "probe": {
+      "type": "object",
+      "description": "Probe timings; the chart sets the httpGet handler.",
+      "properties": {
+        "initialDelaySeconds": { "type": "integer", "minimum": 0 },
+        "periodSeconds": { "type": "integer", "minimum": 1 },
+        "timeoutSeconds": { "type": "integer", "minimum": 1 },
+        "successThreshold": { "type": "integer", "minimum": 1 },
+        "failureThreshold": { "type": "integer", "minimum": 1 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "labels": { "$ref": "#/definitions/stringMap" },
+        "annotations": { "$ref": "#/definitions/stringMap" },
+        "namespace": {
+          "type": "string",
+          "description": "Overrides dashboard.namespace for this dashboard. Empty means dashboard.namespace."
+        }
+      }
+    }
+  },
+  "properties": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "description": "Defaults to the chart appVersion." },
+        "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string" } }
+      }
+    },
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "config": {
+      "type": "object",
+      "description": "Exporter config file, rendered verbatim into a ConfigMap. See https://github.com/gjed/github-activity-exporter/blob/main/docs/configuration.md#config-file."
+    },
+    "secret": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": {
+          "type": "string",
+          "description": "Name of an existing Secret. Mutually exclusive with create."
+        },
+        "create": { "type": "boolean", "description": "Create a Secret from data." },
+        "data": {
+          "$ref": "#/definitions/stringMap",
+          "description": "Keys and plain-text values of the chart-managed Secret."
+        },
+        "env": {
+          "$ref": "#/definitions/stringMap",
+          "description": "Env vars read from Secret keys, as ENV_VAR: secret-key."
+        },
+        "files": {
+          "type": "array",
+          "description": "Secret keys mounted read-only at /etc/github-activity-exporter/secrets/<key>.",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "env": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string" } }
+      }
+    },
+    "envFrom": { "type": "array", "items": { "type": "object" } },
+    "extraVolumes": { "type": "array", "items": { "type": "object" } },
+    "extraVolumeMounts": { "type": "array", "items": { "type": "object" } },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "$ref": "#/definitions/port",
+          "description": "Port of /healthz and /readyz. Must match config.health.listen_address when set."
+        }
+      }
+    },
+    "livenessProbe": { "$ref": "#/definitions/probe" },
+    "readinessProbe": { "$ref": "#/definitions/probe" },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "$ref": "#/definitions/port",
+          "description": "Port of the Prometheus bridge. Must match config.export.prometheus.listen_address when set."
+        },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "type": { "type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+            "annotations": { "$ref": "#/definitions/stringMap" }
+          }
+        },
+        "serviceMonitor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "labels": { "$ref": "#/definitions/stringMap" },
+            "interval": { "type": "string", "pattern": "^$|^([0-9]+(ms|s|m|h))+$" },
+            "scrapeTimeout": { "type": "string", "pattern": "^$|^([0-9]+(ms|s|m|h))+$" }
+          }
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "description": "ConfigMaps carrying the generated dashboards for the Grafana dashboard sidecar.",
+      "properties": {
+        "minStep": {
+          "type": "string",
+          "description": "Default of the dashboards' $min_step variable, e.g. 30m. Empty keeps the generated default (10m)."
+        },
+        "namespace": {
+          "type": "string",
+          "description": "Namespace of every dashboard ConfigMap. Empty means the release namespace."
+        },
+        "kpi": { "$ref": "#/definitions/dashboard" },
+        "exporter": { "$ref": "#/definitions/dashboard" },
+        "renovate": {
+          "allOf": [{ "$ref": "#/definitions/dashboard" }],
+          "properties": {
+            "bot": {
+              "type": "string",
+              "description": "Regex over github.pr.author for the dashboard's bot variable. Empty keeps the default (renovate)."
+            }
+          }
+        },
+        "prs": { "$ref": "#/definitions/dashboard" },
+        "dependabot": {
+          "allOf": [{ "$ref": "#/definitions/dashboard" }],
+          "properties": {
+            "githubHost": {
+              "type": "string",
+              "description": "Web host of the GitHub Enterprise Server, e.g. github.example.com. Empty keeps the default (github.com)."
+            }
+          }
+        }
+      }
+    },
+    "podAnnotations": { "$ref": "#/definitions/stringMap" },
+    "podLabels": { "$ref": "#/definitions/stringMap" },
+    "podSecurityContext": { "type": "object" },
+    "securityContext": { "type": "object" },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": { "type": "object" },
+        "limits": { "type": "object" }
+      }
+    },
+    "nodeSelector": { "$ref": "#/definitions/stringMap" },
+    "tolerations": { "type": "array", "items": { "type": "object" } },
+    "affinity": { "type": "object" }
+  }
+}
