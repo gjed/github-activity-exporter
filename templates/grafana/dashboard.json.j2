@@ -104,6 +104,23 @@
 {% call m.panel(st, "Oldest open issue age by repo", m.brief(ctx, "github.issue.age"), "s") %}
 {{- m.target("A", m.expr(ctx, st, "github.issue.age", "max", by=repo), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
 {% endcall %}
+{#- Empty unless a target sets collection.milestones. A milestone is one series
+    set per repo, number and title; an item is finished when it is closed or
+    merged. Overdue: past its due date with open items left, so a milestone
+    closed late is not listed. -#}
+{%- set ms = ["vcs.owner.name", "vcs.repository.name", "github.milestone.number", "github.milestone.title"] -%}
+{%- set ms_legend = "{{vcs.owner.name}}/{{vcs.repository.name}} {{github.milestone.title}}" -%}
+{%- set on_ms = 'on(\\"vcs.owner.name\\", \\"vcs.repository.name\\", \\"github.milestone.number\\", \\"github.milestone.title\\")' -%}
+{{ m.row(st, "Milestones") }}
+{% call m.panel(st, "Milestone progress (closed and merged items)", m.brief(ctx, "github.milestone.items", "Closed and merged items over all items of each open or recently closed milestone."), "percentunit") %}
+{{- m.target("A", m.expr(ctx, st, "github.milestone.items", "sum", by=ms, matchers=[["github.milestone.item.state", "!=", "open"]]) ~ " / " ~ m.expr(ctx, st, "github.milestone.items", "sum", by=ms), ms_legend) -}}
+{% endcall %}
+{% call m.panel(st, "Open items per milestone", m.brief(ctx, "github.milestone.items", "Issues and pull requests still open, the burn-down of each milestone."), "short") %}
+{{- m.target("A", m.expr(ctx, st, "github.milestone.items", "sum", by=ms, matchers=[["github.milestone.item.state", "=", "open"]]), ms_legend) -}}
+{% endcall %}
+{% call m.panel(st, "Overdue milestones (time past due)", m.brief(ctx, "github.milestone.due", "Only milestones with open items left and a due date in the past."), "s") %}
+{{- m.target("A", "(time() - " ~ m.expr(ctx, st, "github.milestone.due", "max", by=ms) ~ ") > 0 and " ~ on_ms ~ " (" ~ m.expr(ctx, st, "github.milestone.items", "sum", by=ms, matchers=[["github.milestone.item.state", "=", "open"]]) ~ " > 0)", ms_legend) -}}
+{% endcall %}
 {#- Empty unless a target sets collection.repo_metadata. -#}
 {{ m.row(st, "Repository") }}
 {% call m.panel(st, "Stars per repo", m.brief(ctx, "github.repo.stars"), "short") %}

@@ -331,13 +331,55 @@
       ],
       "title": "Oldest open issue age by repo",
       "type": "timeseries"
-    },{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 59 }, "id": 26, "panels": [], "title": "Repository", "type": "row" }
+    },{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 59 }, "id": 26, "panels": [], "title": "Milestones", "type": "row" }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of issues and pull requests of a milestone, by kind and state. Closed and merged items over all items of each open or recently closed milestone.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "percentunit" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 60 },
+      "id": 27,
+      "interval": "$min_step",
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"vcs.owner.name\", \"vcs.repository.name\", \"github.milestone.number\", \"github.milestone.title\") (max by (job, \"exporter.target\", \"github.milestone.item.kind\", \"github.milestone.item.state\", \"github.milestone.number\", \"github.milestone.title\", \"vcs.owner.name\", \"vcs.repository.name\") (last_over_time({\"github.milestone.items\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.milestone.item.state\"!=\"open\"}[$__rate_interval]))) / sum by (\"vcs.owner.name\", \"vcs.repository.name\", \"github.milestone.number\", \"github.milestone.title\") (max by (job, \"exporter.target\", \"github.milestone.item.kind\", \"github.milestone.item.state\", \"github.milestone.number\", \"github.milestone.title\", \"vcs.owner.name\", \"vcs.repository.name\") (last_over_time({\"github.milestone.items\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} {{github.milestone.title}}", "range": true, "refId": "A" }
+      ],
+      "title": "Milestone progress (closed and merged items)",
+      "type": "timeseries"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Number of issues and pull requests of a milestone, by kind and state. Issues and pull requests still open, the burn-down of each milestone.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 60 },
+      "id": 28,
+      "interval": "$min_step",
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "sum by (\"vcs.owner.name\", \"vcs.repository.name\", \"github.milestone.number\", \"github.milestone.title\") (max by (job, \"exporter.target\", \"github.milestone.item.kind\", \"github.milestone.item.state\", \"github.milestone.number\", \"github.milestone.title\", \"vcs.owner.name\", \"vcs.repository.name\") (last_over_time({\"github.milestone.items\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.milestone.item.state\"=\"open\"}[$__rate_interval])))", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} {{github.milestone.title}}", "range": true, "refId": "A" }
+      ],
+      "title": "Open items per milestone",
+      "type": "timeseries"
+    }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Due date of the milestone, in seconds since the Unix epoch. Only milestones with open items left and a due date in the past.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 68 },
+      "id": 29,
+      "interval": "$min_step",
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "(time() - max by (\"vcs.owner.name\", \"vcs.repository.name\", \"github.milestone.number\", \"github.milestone.title\") (max by (job, \"exporter.target\", \"github.milestone.number\", \"github.milestone.title\", \"vcs.owner.name\", \"vcs.repository.name\") (last_over_time({\"github.milestone.due\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\"}[$__rate_interval])))) > 0 and on(\"vcs.owner.name\", \"vcs.repository.name\", \"github.milestone.number\", \"github.milestone.title\") (sum by (\"vcs.owner.name\", \"vcs.repository.name\", \"github.milestone.number\", \"github.milestone.title\") (max by (job, \"exporter.target\", \"github.milestone.item.kind\", \"github.milestone.item.state\", \"github.milestone.number\", \"github.milestone.title\", \"vcs.owner.name\", \"vcs.repository.name\") (last_over_time({\"github.milestone.items\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.milestone.item.state\"=\"open\"}[$__rate_interval]))) > 0)", "legendFormat": "{{vcs.owner.name}}/{{vcs.repository.name}} {{github.milestone.title}}", "range": true, "refId": "A" }
+      ],
+      "title": "Overdue milestones (time past due)",
+      "type": "timeseries"
+    },{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 76 }, "id": 30, "panels": [], "title": "Repository", "type": "row" }
 ,{
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Number of stars of the repository.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 60 },
-      "id": 27,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 77 },
+      "id": 31,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -350,8 +392,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Number of forks of the repository.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 60 },
-      "id": 28,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 77 },
+      "id": 32,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -364,8 +406,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Number of users watching the repository.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 68 },
-      "id": 29,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 85 },
+      "id": 33,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -378,8 +420,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Disk space the repository takes on GitHub, in bytes.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "bytes" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 68 },
-      "id": 30,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 85 },
+      "id": 34,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -392,8 +434,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Bytes of code of one programming language in the repository. Sum over the selected repos, the 10 largest languages of each.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "bytes" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 76 },
-      "id": 31,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 93 },
+      "id": 35,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -406,8 +448,8 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "description": "Always 1; its attributes describe the repository. Counts the repos collected, not their size.",
       "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "short" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 76 },
-      "id": 32,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 93 },
+      "id": 36,
       "interval": "$min_step",
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "targets": [
@@ -427,13 +469,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({__name__=~\"vcs\\\\.change\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.repo\\\\.stars|github\\\\.repo\\\\.forks|github\\\\.repo\\\\.watchers|github\\\\.repo\\\\.disk\\\\.usage|github\\\\.repo\\\\.language\\\\.size|github\\\\.repo\\\\.info\", job=~\"(.+/)?github-activity-exporter\"}, job)",
+        "definition": "label_values({__name__=~\"vcs\\\\.change\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.milestone\\\\.items|github\\\\.milestone\\\\.due|github\\\\.repo\\\\.stars|github\\\\.repo\\\\.forks|github\\\\.repo\\\\.watchers|github\\\\.repo\\\\.disk\\\\.usage|github\\\\.repo\\\\.language\\\\.size|github\\\\.repo\\\\.info\", job=~\"(.+/)?github-activity-exporter\"}, job)",
         "includeAll": true,
         "label": "Job",
         "multi": true,
         "name": "job",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({__name__=~\"vcs\\\\.change\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.repo\\\\.stars|github\\\\.repo\\\\.forks|github\\\\.repo\\\\.watchers|github\\\\.repo\\\\.disk\\\\.usage|github\\\\.repo\\\\.language\\\\.size|github\\\\.repo\\\\.info\", job=~\"(.+/)?github-activity-exporter\"}, job)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({__name__=~\"vcs\\\\.change\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.milestone\\\\.items|github\\\\.milestone\\\\.due|github\\\\.repo\\\\.stars|github\\\\.repo\\\\.forks|github\\\\.repo\\\\.watchers|github\\\\.repo\\\\.disk\\\\.usage|github\\\\.repo\\\\.language\\\\.size|github\\\\.repo\\\\.info\", job=~\"(.+/)?github-activity-exporter\"}, job)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,
@@ -443,13 +485,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({__name__=~\"vcs\\\\.change\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.repo\\\\.stars|github\\\\.repo\\\\.forks|github\\\\.repo\\\\.watchers|github\\\\.repo\\\\.disk\\\\.usage|github\\\\.repo\\\\.language\\\\.size|github\\\\.repo\\\\.info\", job=~\"$job\"}, exporter.target)",
+        "definition": "label_values({__name__=~\"vcs\\\\.change\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.milestone\\\\.items|github\\\\.milestone\\\\.due|github\\\\.repo\\\\.stars|github\\\\.repo\\\\.forks|github\\\\.repo\\\\.watchers|github\\\\.repo\\\\.disk\\\\.usage|github\\\\.repo\\\\.language\\\\.size|github\\\\.repo\\\\.info\", job=~\"$job\"}, exporter.target)",
         "includeAll": true,
         "label": "exporter.target",
         "multi": true,
         "name": "target",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({__name__=~\"vcs\\\\.change\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.repo\\\\.stars|github\\\\.repo\\\\.forks|github\\\\.repo\\\\.watchers|github\\\\.repo\\\\.disk\\\\.usage|github\\\\.repo\\\\.language\\\\.size|github\\\\.repo\\\\.info\", job=~\"$job\"}, exporter.target)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({__name__=~\"vcs\\\\.change\\\\.count|github\\\\.issue\\\\.count|github\\\\.pr\\\\.age|github\\\\.issue\\\\.age|github\\\\.pr\\\\.review_status|github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|github\\\\.pr\\\\.automerged|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.milestone\\\\.items|github\\\\.milestone\\\\.due|github\\\\.repo\\\\.stars|github\\\\.repo\\\\.forks|github\\\\.repo\\\\.watchers|github\\\\.repo\\\\.disk\\\\.usage|github\\\\.repo\\\\.language\\\\.size|github\\\\.repo\\\\.info\", job=~\"$job\"}, exporter.target)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,
