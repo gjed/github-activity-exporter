@@ -255,3 +255,41 @@ func TestIssueItems_RealClientQuery(t *testing.T) {
 		t.Errorf("github.issue.number = %v, want 5", v)
 	}
 }
+
+// cancelAfterCounts cancels the cycle once the batched count query is served,
+// as a SIGTERM between the count and the listing phases would.
+type cancelAfterCounts struct {
+	*collector.FixtureIssueClient
+	cancel context.CancelFunc
+}
+
+func (c cancelAfterCounts) QueryRaw(ctx context.Context, query string, vars map[string]any) (*ghclient.RawResponse, error) {
+	resp, err := c.FixtureIssueClient.QueryRaw(ctx, query, vars)
+	c.cancel()
+	return resp, err
+}
+
+// A listing that never starts because the cycle was cancelled leaves its repo
+// reported as failed, not collected without item series.
+func TestIssueItems_CancelledBeforeListingFailsRepos(t *testing.T) {
+	gql := &collector.FixtureIssueClient{Issues: openIssues(time.Now(), 3)}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	mp, _ := newTestMeterProvider()
+	coll, err := collector.NewIssueCollector(cancelAfterCounts{gql, cancel}, config.IssueFilters{}, mp.Meter("test"), nil, collector.WithIssueItems())
+	if err != nil {
+		t.Fatalf("NewIssueCollector: %v", err)
+	}
+	other := discovery.Repo{Owner: "org", Name: "other", FullName: "org/other"}
+	result, err := coll.Collect(ctx, "tgt", []discovery.Repo{issueRepo, other})
+	if err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	if got := result.FailedRepos(); !slices.Equal(got, []string{"org/repo", "org/other"}) {
+		t.Errorf("failed = %v, want both repos", got)
+	}
+	if n := countKind(gql, "issue-items"); n != 0 {
+		t.Errorf("issue-items requests = %d after cancellation, want 0", n)
+	}
+}
