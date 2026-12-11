@@ -257,6 +257,21 @@
       ],
       "title": "Automerge ratio by repo",
       "type": "timeseries"
+    },{ "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 69 }, "id": 22, "panels": [], "title": "Oldest open PRs", "type": "row" }
+,{
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "The time duration a change (pull request) has been open, one series per open pull request. The 20 pull requests open the longest. Needs collection.pr_items. The title links to the pull request.",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false }, "unit": "s" }, "overrides": [{"matcher":{"id":"byName","options":"vcs.repository.url.full"},"properties":[{"id":"custom.hidden","value":true}]},{"matcher":{"id":"byName","options":"vcs.change.title"},"properties":[{"id":"links","value":[{"targetBlank":true,"title":"Open the pull request","url":"${__data.fields[\"vcs.repository.url.full\"]}/pull/${__data.fields[\"vcs.change.id\"]}"}]}]}] },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 70 },
+      "id": 23,
+      "interval": "$min_step",
+      "options": { "cellHeight": "sm", "footer": { "show": false }, "showHeader": true },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "${datasource}" }, "expr": "max by (\"vcs.owner.name\", \"vcs.repository.name\", \"vcs.repository.url.full\", \"vcs.change.id\", \"vcs.change.title\", \"vcs.ref.head.name\", \"vcs.change.state\") (max by (job, \"exporter.target\", \"github.pr.author\", \"vcs.change.id\", \"vcs.change.state\", \"vcs.change.title\", \"vcs.owner.name\", \"vcs.ref.head.name\", \"vcs.repository.name\", \"vcs.repository.url.full\") (last_over_time({\"vcs.change.duration\", job=~\"$job\", \"exporter.target\"=~\"$target\", \"vcs.owner.name\"=~\"$org\", \"vcs.repository.name\"=~\"$repo\", \"github.pr.author\"=~\"$author\"}[$__rate_interval])))", "format": "table", "instant": true, "legendFormat": "", "range": false, "refId": "A" }
+      ],
+      "transformations": [{"id":"sortBy","options":{"fields":{},"sort":[{"desc":true,"field":"Value"}]}},{"id":"limit","options":{"limitField":20}},{"id":"organize","options":{"excludeByName":{"Time":true},"indexByName":{"Value":6,"vcs.change.id":2,"vcs.change.state":5,"vcs.change.title":3,"vcs.owner.name":0,"vcs.ref.head.name":4,"vcs.repository.name":1},"renameByName":{"Value":"Open for"}}}],
+      "title": "Oldest open PRs",
+      "type": "table"
     }
 ],
   "refresh": "1m",
@@ -269,13 +284,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"(.+/)?github-activity-exporter\"}, job)",
+        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged|vcs\\\\.change\\\\.duration\", job=~\"(.+/)?github-activity-exporter\"}, job)",
         "includeAll": true,
         "label": "Job",
         "multi": true,
         "name": "job",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"(.+/)?github-activity-exporter\"}, job)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged|vcs\\\\.change\\\\.duration\", job=~\"(.+/)?github-activity-exporter\"}, job)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,
@@ -285,13 +300,13 @@
         "allValue": ".*",
         "current": {},
         "datasource": { "type": "prometheus", "uid": "${datasource}" },
-        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"$job\"}, exporter.target)",
+        "definition": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged|vcs\\\\.change\\\\.duration\", job=~\"$job\"}, exporter.target)",
         "includeAll": true,
         "label": "exporter.target",
         "multi": true,
         "name": "target",
         "options": [],
-        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged\", job=~\"$job\"}, exporter.target)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
+        "query": { "qryType": 5, "query": "label_values({__name__=~\"github\\\\.pr\\\\.created|github\\\\.pr\\\\.merged|github\\\\.pr\\\\.closed|vcs\\\\.change\\\\.count|github\\\\.pr\\\\.lines\\\\.added_count|github\\\\.pr\\\\.lines\\\\.removed_count|github\\\\.pr\\\\.close\\\\.duration_count|github\\\\.pr\\\\.automerged|vcs\\\\.change\\\\.duration\", job=~\"$job\"}, exporter.target)", "refId": "PrometheusVariableQueryEditor-VariableQuery" },
         "refresh": 2,
         "regex": "",
         "sort": 1,

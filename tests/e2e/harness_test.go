@@ -159,6 +159,8 @@ targets:
     collection:
       pr_author: true
       pr_checks: true
+      pr_items: true
+      issue_items: true
       dependabot_alerts: true
       repo_metadata: true
       milestones: true
