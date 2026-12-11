@@ -35,5 +35,5 @@ None.
 ## Impact
 
 - `registry/attributes.yaml`, `registry/signals.yaml`, `internal/semconv` (generated), `internal/config/config.go`, `internal/collector` (`pr.go`, `issue.go`, fixtures), `internal/exporter/provider.go`, `cmd/github-activity-exporter/main.go`, `templates/grafana/prs.json.j2`, `templates/grafana/dashboard.json.j2` and `dashboards/*.json` (generated), tests (unit, integration live-check, e2e mock), `docs/`, the chart README.
-- Existing deployments are unchanged until they set a switch. With `pr_items` on, no request is added and the open and event scan queries ask for `title` (and the first approving review in the open scan). With `issue_items` on, a target adds one request per 100 open issues per repo per cycle.
+- Existing deployments are unchanged until they set a switch. With `pr_items` on, no request is added, the open and event scan queries ask for `title` (and the first approving review in the open scan), and a page of 100 open PRs costs one point more. With `issue_items` on, a target adds one request per 100 open issues per repo per cycle.
 - Out of scope: labels on the item series, a separate switch for titles, any change to an existing metric.
