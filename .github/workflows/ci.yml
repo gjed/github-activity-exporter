@@ -87,7 +87,7 @@ jobs:
 
       - name: Install govulncheck
         # renovate: datasource=go depName=golang.org/x/vuln
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
       - name: Run govulncheck
         # Exits non-zero when the code calls a known-vulnerable symbol.
