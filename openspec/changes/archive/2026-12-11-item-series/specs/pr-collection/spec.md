@@ -48,12 +48,12 @@ When `collection.pr_items` is on for a target, the system SHALL export gauge `vc
 - **WHEN** the setting and `collection.pr_author` are on
 - **THEN** each `vcs.change.duration` data point carries the PR's `github.pr.author`, and without `collection.pr_author` none does
 
-#### Scenario: Deleted author
+#### Scenario: Deleted author with items
 
 - **WHEN** the setting and `collection.pr_author` are on and a PR's author account was deleted
 - **THEN** its data points have no `github.pr.author`
 
-#### Scenario: No extra request
+#### Scenario: No extra request with items
 
 - **WHEN** the setting is turned on
 - **THEN** the open scan and the event scan send the same number of requests per cycle as before
