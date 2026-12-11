@@ -13,11 +13,14 @@ collection:
   pr_author: false                # default for every target: add github.pr.author to the PR counters, open PR gauge and histograms; see metrics.md
   pr_merged_by: false             # default for every target: add github.pr.merged_by to github.pr.merged; see metrics.md
   pr_checks: false                # default for every target: record github.pr.checks, the checks state and mergeability of open PRs; needs more GitHub permissions, see github-permissions.md and metrics.md
+  pr_items: false                 # default for every target: one series per open PR (vcs.change.duration, vcs.change.time_to_approval) and per PR merged in 30 days (vcs.change.time_to_merge), with the PR title; titles of private repos reach the metrics backend, see metrics.md
+  issue_items: false              # default for every target: one github.issue.open.duration series per open issue, with the issue title, at one more request per 100 open issues per repo per cycle; titles of private repos reach the metrics backend, see metrics.md and collection.md
   dependabot_alerts: false        # default for every target: record the github.dependabot.* gauges, the open Dependabot alerts of each repo; needs Dependabot alerts read access, see github-permissions.md and metrics.md
   repo_metadata: false            # default for every target: record the github.repo.* gauges, the stars, forks, watchers, disk usage, languages and flags of each repo; needs no extra permission, see metrics.md
   milestones: false               # default for every target: record the github.milestone.* gauges, the progress and due dates of open and recently closed milestones; needs no extra permission, see metrics.md
 export:
   interval: 60s                 # OTLP push period, independent of collection_interval; see collection.md
+  cardinality_limit: 2000       # most attribute sets one instrument keeps, counted across all targets; the rest go to one otel.metric.overflow="true" series, see metrics.md
   otlp:
     endpoint: https://otlp.example.com:4318  # required; http: full URL, grpc: host:port without scheme
     protocol: http                # http or grpc
@@ -75,6 +78,8 @@ targets:
       pr_author: false            # overrides the top-level collection.pr_author for this target
       pr_merged_by: false         # overrides the top-level collection.pr_merged_by for this target
       pr_checks: false            # overrides the top-level collection.pr_checks for this target
+      pr_items: false             # overrides the top-level collection.pr_items for this target
+      issue_items: false          # overrides the top-level collection.issue_items for this target
       dependabot_alerts: false    # overrides the top-level collection.dependabot_alerts for this target
       repo_metadata: false        # overrides the top-level collection.repo_metadata for this target
       milestones: false           # overrides the top-level collection.milestones for this target

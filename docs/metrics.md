@@ -70,7 +70,7 @@ On `vcs.change.count` every series of a repo (each state and label) is split by 
 
 **Upgrade note.** Before this setting covered counters and the gauge, a target that already set `collection.pr_author` recorded `vcs.change.count` and the `github.pr.created`, `github.pr.merged`, `github.pr.closed` and `github.pr.automerged` counters without the author. They are now split by `github.pr.author`, and the series without it only grow for deleted accounts. A query or alert that selects one repo series must aggregate, for example `sum by ("vcs.owner.name", "vcs.repository.name") (increase({"github.pr.merged"}[7d]))`; `increase({"github.pr.merged", "vcs.repository.name"="x"}[7d]) == 0` no longer matches the repo's total.
 
-Each author splits every repo's histogram series. A histogram is 13 series per attribute set (11 buckets, `_sum`, `_count`; 12 for `github.pr.close.duration`), so the setting adds 38 histogram series per author and repo pair that merges or closes a PR, up to 4 counter series (created, merged, closed, automerged) per author and repo pair, each created at zero for an author with an open PR in the repo, and one `vcs.change.count` series per state and label for each author with open PRs in a repo. On one org of 392 repos, the 511 pairs seen in 30 days took the three histograms from 6,422 series to 19,418. Pairs are kept until the exporter restarts, not only for 30 days. Past 2,000 attribute sets on one instrument, counted across all targets of the process, the OpenTelemetry SDK records every new set in a single `otel.metric.overflow="true"` series with no other attribute: no author, target, org, repo or state. The limit applies to every instrument, so it covers `vcs.change.count` and the four PR counters as well as the histograms. A new author's counter increments and open PR counts then go to that series, and the by-repo and by-state PR panels undercount without an error. `vcs.change.count` has an attribute set per repo, state, label and author, so on a large org it can reach the limit before the histograms do. A target with the setting on can push the other targets' PR metrics into that series.
+Each author splits every repo's histogram series. A histogram is 13 series per attribute set (11 buckets, `_sum`, `_count`; 12 for `github.pr.close.duration`), so the setting adds 38 histogram series per author and repo pair that merges or closes a PR, up to 4 counter series (created, merged, closed, automerged) per author and repo pair, each created at zero for an author with an open PR in the repo, and one `vcs.change.count` series per state and label for each author with open PRs in a repo. On one org of 392 repos, the 511 pairs seen in 30 days took the three histograms from 6,422 series to 19,418. Pairs are kept until the exporter restarts, not only for 30 days. Past 2,000 attribute sets on one instrument, counted across all targets of the process (the default of `export.cardinality_limit`, which raises it for every instrument), the OpenTelemetry SDK records every new set in a single `otel.metric.overflow="true"` series with no other attribute: no author, target, org, repo or state. The limit applies to every instrument, so it covers `vcs.change.count` and the four PR counters as well as the histograms. A new author's counter increments and open PR counts then go to that series, and the by-repo and by-state PR panels undercount without an error. `vcs.change.count` has an attribute set per repo, state, label and author, so on a large org it can reach the limit before the histograms do. A target with the setting on can push the other targets' PR metrics into that series.
 
 ## PR merger
 
@@ -212,17 +212,52 @@ and on ("vcs.owner.name", "vcs.repository.name", "github.milestone.number", "git
 
 **Cardinality.** A milestone has 5 `github.milestone.items` series and at most 1 `github.milestone.due` series, bounded by the open and recently closed milestones of the repos. Renaming a milestone starts new series under the new title, and the old ones age out in the backend. The OpenTelemetry SDK allows 2,000 attribute sets per instrument, counted across all targets of the process, past which every new set goes to one `otel.metric.overflow="true"` series with no target, org or repo: `github.milestone.items` passes it at 400 milestones in all. Measured on 5 public repos (`microsoft/vscode`, `moby/moby`, `rust-lang/rust`, `helm/helm`, `prometheus/prometheus`): 32 open or recently closed milestones, 160 `items` and 14 `due` series, from 2 milestones in `prometheus/prometheus` to 14 in `microsoft/vscode`, equal to a `gh api graphql` read of the same milestones. Watch the active series of your backend after enabling the setting.
 
+## Per-item series
+
+`collection.pr_items: true` and `collection.issue_items: true` (top level for every target, or per target under `targets[].collection`) record one series per open PR and per open issue, so a dashboard can list which item is old or stuck and not only how many there are. Both are off by default and independent: either can be on without the other. With one off, none of its metrics or attributes exists and the exporter sends the same requests as without the setting.
+
+| Metric                        | Setting       | Series                                                                                                        |
+| ----------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `vcs.change.duration`         | `pr_items`    | One per open PR (`s`): the seconds since it was created, with `vcs.change.state` `open`, or `wip` for a draft |
+| `vcs.change.time_to_approval` | `pr_items`    | One per open PR that has an approving review (`s`): creation to the first approval; none for a PR without one |
+| `vcs.change.time_to_merge`    | `pr_items`    | One per PR merged in the last 30 days (`s`): creation to merge                                                |
+| `github.issue.open.duration`  | `issue_items` | One per open issue (`s`): the seconds since it was created                                                    |
+
+The three `vcs.change.*` gauges are the [semantic conventions](#semantic-conventions) v1.45.0 per-change metrics. Each carries `exporter.target`, `vcs.owner.name`, `vcs.repository.name`, `vcs.repository.url.full`, `vcs.change.id` (the PR number), `vcs.change.title` and `vcs.ref.head.name`, and with `collection.pr_author` also `github.pr.author`. `github.issue.open.duration` carries `exporter.target`, `vcs.owner.name`, `vcs.repository.name`, `vcs.repository.url.full`, `github.issue.number` and `github.issue.title`. The repository URL is the one GitHub returns, on the server's own host, so a table can link to `<url>/pull/<id>` and `<url>/issues/<number>`; the PR dashboard's "Oldest open PRs" and the KPI dashboard's "Oldest open issues" tables do. Labels are not recorded on these series: an item with several labels would need one series per label; use `vcs.change.count` and `github.issue.count` for the label breakdown.
+
+```promql
+topk(10, max by ("vcs.repository.name", "vcs.change.id", "vcs.change.title") (last_over_time({"vcs.change.duration"}[10m])))
+```
+
+**Titles.** Titles are exported with the switch, without a switch of their own. The title of a PR or issue in a private repo reaches your metrics backend, and everyone who can read the backend can read it. Leave the switches off for a target whose titles must not leave GitHub.
+
+**Values.** The durations are computed when a repo is scanned, so a value is up to one `collection_interval` old, as for `github.pr.age`. `vcs.change.time_to_approval` is the time of the first approving review, which GitHub lists oldest first; a PR approved and later dismissed keeps its first approval's time while that review is listed as approved.
+
+**Lifecycle.** An item has series while it is open, and `vcs.change.time_to_merge` has one for 30 days after the merge; they end then. A PR or issue that is closed or merged has no `vcs.change.duration` or `github.issue.open.duration` series from the next cycle, and a repo whose collection fails has none for that cycle. Editing a title starts a new series, and the old one ages out in the backend. `vcs.change.time_to_approval` has stability `development` in the semantic conventions, like the `github.*` metrics.
+
+**Merged PRs and restarts.** `vcs.change.time_to_merge` comes from the event scan, which already reads merged PRs, with no second scan, but that scan reads only the PRs updated since the previous cycle. The exporter keeps each merged PR it sees, in memory, until 30 days after its merge. After a start the series are empty; they fill with the PRs merged from the second cycle on. A PR merged while the exporter was down, or before its first cycle, never gets a series, and a restart empties them again, so the metric holds at most the 30 days since the last start. A repo's first cycle after discovery adds no merged PR for the same reason. Like the event counters, it follows the PR filters.
+
+**Cost.** `pr_items` adds no request: the open scan reads each PR's `title` and first approving review, and the event scan its `title`, in the queries they already send. The approving review costs one more point per 100 PRs of the open scan (3 instead of 2 on a page of 100). With `collection.pr_checks` also on the open scan still pages 25 PRs, with the items fields too. `issue_items` pages every open issue of every repo each cycle, 100 per request, with `number`, `title` and `createdAt`, so it adds one request per 100 open issues per repo per cycle, and at least one per repo: see [Collection](collection.md#graphql-cost). A repo whose listing fails is reported as failed and exports no issue series that cycle.
+
+**Cardinality.** One series per open item per metric, and one per merged PR in the last 30 days: with both switches on, an open PR has up to 2 series and a merged PR 1. The OpenTelemetry SDK allows 2,000 attribute sets per instrument, counted across all targets of the process, and each of these metrics is its own instrument. Past the limit every new set goes to one `otel.metric.overflow="true"` series with no other attribute, and the items beyond it are missing from the tables without an error. `export.cardinality_limit` raises the limit of every instrument (default 2000, the SDK default): set it above the number of open PRs or issues of all targets together, plus the merged PRs of 30 days. The limit is per instrument, not per metric name, and not per target, so a target with many open issues can push another target's `github.issue.open.duration` series into the overflow. The SDK's per-instrument View limit is not available in the version the exporter uses, so there is no limit for these instruments only. Measured on the user account `gjed` (31 repos), with both switches on: 56 `vcs.change.duration` and 82 `github.issue.open.duration` series, one per open PR and issue, equal to a `gh api graphql` read of the same repos. Watch the active series of your backend after enabling the switches.
+
 ## Semantic conventions
 
-The registry follows the [OpenTelemetry semantic conventions](https://github.com/open-telemetry/semantic-conventions/tree/v1.45.0/model/vcs) v1.45.0, pinned in [`registry/manifest.yaml`](../registry/manifest.yaml), where they cover what the exporter records, and keeps project names where they do not. The `vcs.*` conventions are `release_candidate` in that version, so weaver live-check reports them as not stable.
+The registry follows the [OpenTelemetry semantic conventions](https://github.com/open-telemetry/semantic-conventions/tree/v1.45.0/model/vcs) v1.45.0, pinned in [`registry/manifest.yaml`](../registry/manifest.yaml), where they cover what the exporter records, and keeps project names where they do not. The `vcs.*` conventions are `release_candidate` in that version, except `vcs.change.time_to_approval` and `vcs.change.time_to_merge`, which are `development`, so weaver live-check reports them as not stable.
 
-| Name                      | Kind                   | Used on                                                               |
-| ------------------------- | ---------------------- | --------------------------------------------------------------------- |
-| `vcs.change.count`        | metric (UpDownCounter) | the open PR count, unit `{change}`                                    |
-| `vcs.owner.name`          | attribute              | every metric of a repo and the `github_exporter.repo` span: the owner |
-| `vcs.repository.name`     | attribute              | the same: the repository name without the owner                       |
-| `vcs.repository.url.full` | attribute              | `vcs.change.count` only: the repository's web URL                     |
-| `vcs.change.state`        | attribute              | `vcs.change.count` only: `open`, or `wip` for a draft PR              |
+| Name                          | Kind                   | Used on                                                                          |
+| ----------------------------- | ---------------------- | -------------------------------------------------------------------------------- |
+| `vcs.change.count`            | metric (UpDownCounter) | the open PR count, unit `{change}`                                               |
+| `vcs.change.duration`         | metric (Gauge)         | with `collection.pr_items`: seconds each open PR has been open, `s`              |
+| `vcs.change.time_to_approval` | metric (Gauge)         | with `collection.pr_items`: creation to first approval of an open PR, `s`        |
+| `vcs.change.time_to_merge`    | metric (Gauge)         | with `collection.pr_items`: creation to merge of a PR merged in 30 days, `s`     |
+| `vcs.change.id`               | attribute              | the per-PR gauges: the PR number                                                 |
+| `vcs.change.title`            | attribute              | the per-PR gauges: the PR title                                                  |
+| `vcs.ref.head.name`           | attribute              | the per-PR gauges: the PR's head branch                                          |
+| `vcs.owner.name`              | attribute              | every metric of a repo and the `github_exporter.repo` span: the owner            |
+| `vcs.repository.name`         | attribute              | the same: the repository name without the owner                                  |
+| `vcs.repository.url.full`     | attribute              | `vcs.change.count` and the per-PR and per-issue gauges: the repository's web URL |
+| `vcs.change.state`            | attribute              | `vcs.change.count` and `vcs.change.duration`: `open`, or `wip` for a draft PR    |
 
 - `vcs.repository.url.full` comes from the repository URL GitHub returns in the open PR query, without the `.git` extension, so a GitHub Enterprise Server target reports its own host, not `github.com`. It is one value per repo: no new series.
 - `vcs.change.count` also carries `exporter.target`, `github.pr.label` and, with `collection.pr_author`, `github.pr.author`. The conventions do not list them; the label and author breakdown is what the PR, Renovate and KPI dashboards filter on. `vcs.provider.name` is not set.
@@ -232,18 +267,18 @@ The registry follows the [OpenTelemetry semantic conventions](https://github.com
 
 These stay project names, because v1.45.0 has no equivalent:
 
-| Metric                                                                              | Why                                                                       |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `github.pr.age`                                                                     | `vcs.change.duration` is per PR; there is no oldest-per-repo metric       |
-| `github.pr.created`, `github.pr.merged`, `github.pr.closed`, `github.pr.automerged` | no change event counters                                                  |
-| `github.pr.close.duration`                                                          | `vcs.change.time_to_merge` is a per-PR gauge, not a histogram             |
-| `github.pr.lines.added`, `github.pr.lines.removed`                                  | `vcs.ref.lines_delta` is per open branch against trunk, not per merged PR |
-| `github.pr.review_status`, `github.pr.open.by_age`, `github.pr.checks`              | no equivalent                                                             |
-| `github.issue.*`, `github.dependabot.*`, `renovate.*`, `github_exporter.*`          | no issue, alert, Renovate or exporter conventions                         |
-| `github.repo.*`                                                                     | v1.45.0 has no stars, forks, watchers, disk usage, language or visibility |
-| `github.milestone.*`                                                                | v1.45.0 has no milestone or planning conventions                          |
+| Metric                                                                              | Why                                                                                        |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `github.pr.age`                                                                     | `vcs.change.duration` is per PR; there is no oldest-per-repo metric                        |
+| `github.pr.created`, `github.pr.merged`, `github.pr.closed`, `github.pr.automerged` | no change event counters                                                                   |
+| `github.pr.close.duration`                                                          | `vcs.change.time_to_merge` is a per-PR gauge, not a histogram                              |
+| `github.pr.lines.added`, `github.pr.lines.removed`                                  | `vcs.ref.lines_delta` is per open branch against trunk, not per merged PR                  |
+| `github.pr.review_status`, `github.pr.open.by_age`, `github.pr.checks`              | no equivalent                                                                              |
+| `github.issue.*`, `github.dependabot.*`, `renovate.*`, `github_exporter.*`          | no issue, alert, Renovate or exporter conventions (including `github.issue.open.duration`) |
+| `github.repo.*`                                                                     | v1.45.0 has no stars, forks, watchers, disk usage, language or visibility                  |
+| `github.milestone.*`                                                                | v1.45.0 has no milestone or planning conventions                                           |
 
-The per-PR `vcs.change.duration`, `vcs.change.time_to_merge` and `vcs.change.time_to_approval` need `vcs.ref.head.name`, so they are one series per PR; they are not recorded.
+The per-PR gauges are one series per PR, so they are opt-in: see [Per-item series](#per-item-series). They add `vcs.change.id` and `vcs.change.title` to the attributes the conventions list, and `vcs.ref.base.name` is not recorded. They are declared in `registry/signals.yaml` like `vcs.change.count`, for the same reason.
 
 ### Renamed from earlier versions
 
