@@ -45,6 +45,115 @@ metrics:
       - ref: github.pr.author
         requirement_level: opt_in
 
+  # The per-PR gauges are the OTel semantic conventions metrics of v1.45.0
+  # (instrument gauge, unit s, stability as upstream), declared here for the
+  # reason given above vcs.change.count. vcs.change.id and vcs.change.title are
+  # added to the upstream attributes; vcs.ref.base.name is not recorded.
+  - name: vcs.change.duration
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: vcs.change.duration
+        type: gauge
+    unit: s
+    stability: release_candidate
+    requirement_level: opt_in
+    brief: The time duration a change (pull request) has been open, one series per open pull request.
+    note: >
+      Recorded only when the target sets collection.pr_items, for each open
+      selected pull request: the seconds from its creation to the scan of the
+      cycle. vcs.change.state is open or wip (a draft pull request). The title
+      of a private repository's pull request reaches the metrics backend. The
+      series of a pull request end when it is closed or merged; an edited
+      title starts a new series.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: vcs.repository.url.full
+        requirement_level: required
+      - ref: vcs.change.id
+        requirement_level: required
+      - ref: vcs.change.title
+        requirement_level: required
+      - ref: vcs.ref.head.name
+        requirement_level: required
+      - ref: vcs.change.state
+        requirement_level: required
+      - ref: github.pr.author
+        requirement_level: opt_in
+
+  - name: vcs.change.time_to_approval
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: vcs.change.time_to_approval
+        type: gauge
+    unit: s
+    stability: development
+    requirement_level: opt_in
+    brief: The amount of time since its creation it took a change (pull request) to get the first approval.
+    note: >
+      Recorded only when the target sets collection.pr_items, for each open
+      selected pull request that has an approving review: the seconds from its
+      creation to the submission of its first approving review. A pull
+      request without one has no data point.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: vcs.repository.url.full
+        requirement_level: required
+      - ref: vcs.change.id
+        requirement_level: required
+      - ref: vcs.change.title
+        requirement_level: required
+      - ref: vcs.ref.head.name
+        requirement_level: required
+      - ref: github.pr.author
+        requirement_level: opt_in
+
+  - name: vcs.change.time_to_merge
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: vcs.change.time_to_merge
+        type: gauge
+    unit: s
+    stability: development
+    requirement_level: opt_in
+    brief: The amount of time since its creation it took a change (pull request) to get merged into the target ref.
+    note: >
+      Recorded only when the target sets collection.pr_items, for each
+      selected pull request the exporter saw merge in the last 30 days. The
+      exporter keeps them in memory: a restart empties the series, which fill
+      again as pull requests merge, and a pull request merged while the
+      exporter was down never has one. The series of a pull request end 30
+      days after its merge.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: vcs.repository.url.full
+        requirement_level: required
+      - ref: vcs.change.id
+        requirement_level: required
+      - ref: vcs.change.title
+        requirement_level: required
+      - ref: vcs.ref.head.name
+        requirement_level: required
+      - ref: github.pr.author
+        requirement_level: opt_in
+
   - name: github.pr.age
     instrument: gauge
     annotations:
@@ -362,6 +471,37 @@ metrics:
       - ref: vcs.owner.name
         requirement_level: required
       - ref: vcs.repository.name
+        requirement_level: required
+
+  - name: github.issue.open.duration
+    instrument: gauge
+    annotations:
+      prometheus:
+        name: github.issue.open.duration
+        type: gauge
+    unit: s
+    stability: development
+    requirement_level: opt_in
+    brief: The time an issue has been open, one series per open issue.
+    note: >
+      Recorded only when the target sets collection.issue_items, for each open
+      issue that passes the issue filters: the seconds from its creation to the
+      read of the cycle. The title of a private repository's issue reaches the
+      metrics backend. The series of an issue end when it is closed; an edited
+      title starts a new series. vcs.repository.url.full is the web URL of the
+      repository on its own host.
+    attributes:
+      - ref: exporter.target
+        requirement_level: required
+      - ref: vcs.owner.name
+        requirement_level: required
+      - ref: vcs.repository.name
+        requirement_level: required
+      - ref: vcs.repository.url.full
+        requirement_level: required
+      - ref: github.issue.number
+        requirement_level: required
+      - ref: github.issue.title
         requirement_level: required
 
   # ── GitHub Dependabot Alert Metrics ────────────────────────────────────────

@@ -37,8 +37,10 @@ attributes:
     note: >
       A GitHub App bot is reported without the "[bot]" suffix of its REST
       login (renovate, not renovate[bot]). Recorded only when the target sets
-      collection.pr_author, on vcs.change.count, the PR event counters and the
-      PR size and close duration histograms; one value per distinct author.
+      collection.pr_author, on vcs.change.count, the PR event counters, the PR
+      size and close duration histograms and the per-PR vcs.change.duration,
+      vcs.change.time_to_approval and vcs.change.time_to_merge gauges; one
+      value per distinct author.
       Absent for a PR whose author account was deleted.
     examples: ["octocat", "renovate"]
 
@@ -407,6 +409,26 @@ attributes:
     brief: A label applied to the GitHub issue.
     examples: ["bug", "enhancement", "renovate"]
 
+  - key: github.issue.number
+    type: int
+    stability: development
+    brief: Number of the issue in its repository.
+    note: >
+      Recorded only when the target sets collection.issue_items, on
+      github.issue.open.duration. It is the number in the issue's URL, which
+      identifies an issue within a repository whatever its title.
+    examples: [1, 12]
+
+  - key: github.issue.title
+    type: string
+    stability: development
+    brief: Title of the issue.
+    note: >
+      Recorded only when the target sets collection.issue_items, on
+      github.issue.open.duration. The title of a private repository's issue
+      reaches the metrics backend. An edited title starts a new series.
+    examples: ["Crash on startup", "Support GHES"]
+
   - key: renovate.dashboard.section
     type:
       allow_custom_values: true
@@ -530,9 +552,11 @@ attribute_groups:
     note: >
       The exporter sets vcs.owner.name and vcs.repository.name on every product
       metric, span and per-repo log line, vcs.repository.url.full and
-      vcs.change.state on vcs.change.count. They are not defined here:
-      the group refs them so that templates/go generates their constants from
-      the semantic conventions version pinned in manifest.yaml.
+      vcs.change.state on vcs.change.count, and with collection.pr_items
+      vcs.change.id, vcs.change.title and vcs.ref.head.name on the per-PR
+      gauges. They are not defined here: the group refs them so that
+      templates/go generates their constants from the semantic conventions
+      version pinned in manifest.yaml.
     attributes:
       - ref: vcs.owner.name
         requirement_level: required
@@ -544,6 +568,15 @@ attribute_groups:
       - ref: vcs.change.state
         requirement_level:
           conditionally_required: On vcs.change.count.
+      - ref: vcs.change.id
+        requirement_level:
+          conditionally_required: On the per-PR gauges, with collection.pr_items.
+      - ref: vcs.change.title
+        requirement_level:
+          conditionally_required: On the per-PR gauges, with collection.pr_items.
+      - ref: vcs.ref.head.name
+        requirement_level:
+          conditionally_required: On the per-PR gauges, with collection.pr_items.
 
   - id: github_activity_exporter.resource
     visibility: public
