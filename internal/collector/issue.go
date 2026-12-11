@@ -268,11 +268,20 @@ func (c *IssueCollector) Collect(ctx context.Context, target string, repos []dis
 	}
 
 	if c.issueItems {
+		// A listing that never starts, because ctx is done, leaves the repo
+		// failed with errNotStarted, as in the count phase.
+		pending := make([]bool, len(units))
+		for i := range units {
+			if units[i].err == nil {
+				pending[i] = true
+				units[i].err = errNotStarted
+			}
+		}
 		c.limiter.each(ctx, len(units), func(i int) {
-			u := &units[i]
-			if u.err != nil {
+			if !pending[i] {
 				return
 			}
+			u := &units[i]
 			rctx, span := startRepo(ctx, c.tracer, u.repo)
 			u.err = c.listItems(rctx, u.repo, &u.stats)
 			endRepo(span, u.err)
