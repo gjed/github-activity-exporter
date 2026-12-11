@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,7 +24,7 @@ import (
 
 const defaultLookbackDays = 30
 
-// Page sizes of prQuery and prChecksQuery, which struct tags cannot take from
+// Page sizes of prRepo100 and prRepo25, which struct tags cannot take from
 // constants; the fixture client serves pages of these sizes.
 const (
 	prPageSize       = 100
@@ -65,27 +66,9 @@ type prNode struct {
 	ReviewDecision *string
 }
 
-// prQuery is the paginated GraphQL v4 query for pull requests. $states and
-// $labels are nullable: nil means no server-side filter.
-type prQuery struct {
-	Repository struct {
-		// URL is the repository's web URL on its own host, for
-		// vcs.repository.url.full.
-		URL          string
-		PullRequests struct {
-			Nodes    []prNode
-			PageInfo struct {
-				HasNextPage bool
-				EndCursor   githubv4.String
-			}
-		} `graphql:"pullRequests(first: 100, states: $states, labels: $labels, orderBy: $orderBy, after: $cursor)"`
-	} `graphql:"repository(owner: $owner, name: $name)"`
-}
-
-// prChecksNode is prNode plus the fields behind github.pr.checks, read only
-// by the open scan with PRChecks.
-type prChecksNode struct {
-	prNode
+// prChecksFields are the fields behind github.pr.checks, read only by the
+// open scan with PRChecks.
+type prChecksFields struct {
 	// Mergeable is the GraphQL MergeableState: MERGEABLE, CONFLICTING or
 	// UNKNOWN.
 	Mergeable string
@@ -99,20 +82,120 @@ type prChecksNode struct {
 	} `graphql:"commits(last: 1)"`
 }
 
-// prChecksQuery is prQuery for the open scan with PRChecks. The checks make
-// a page heavy enough that GitHub answers 100 PRs with HTTP 502, so it pages
+// prTitleField is the title of a PR, read with PRItems by both scans.
+type prTitleField struct{ Title string }
+
+// prApprovalField is the first approving review of a PR, read with PRItems by
+// the open scan only. Reviews come oldest first.
+type prApprovalField struct {
+	Approved struct {
+		Nodes []struct{ SubmittedAt time.Time }
+	} `graphql:"approved: reviews(states: APPROVED, first: 1)"`
+}
+
+// The node types of the PR queries, one per combination of optional fields:
+// githubv4 builds the query text from struct tags, so a field that is not
+// asked for must not be in the type. prScanNode is the union the scans read.
+type (
+	// prChecksNode is the open scan node with PRChecks.
+	prChecksNode struct {
+		prNode
+		prChecksFields
+	}
+	// prItemsNode is the open scan node with PRItems.
+	prItemsNode struct {
+		prNode
+		prTitleField
+		prApprovalField
+	}
+	// prTitleNode is the event scan node with PRItems.
+	prTitleNode struct {
+		prNode
+		prTitleField
+	}
+	// prScanNode is what the scans read from a page of any shape; the fields
+	// the shape does not ask for are zero. It is also the open scan node with
+	// PRChecks and PRItems, which asks for every field.
+	prScanNode struct {
+		prNode
+		prChecksFields
+		prTitleField
+		prApprovalField
+	}
+)
+
+// prConn is a page of PRs of node type N.
+type prConn[N any] struct {
+	Nodes    []N
+	PageInfo pageInfo
+}
+
+// prRepo100 and prRepo25 are the repository of the PR queries: the page size
+// is a struct tag, so it is a type. The checks make a page heavy enough that
+// GitHub answers 100 PRs with HTTP 502, so the open scan with PRChecks pages
 // 25 at a time; see openspec/changes/archive/*-pr-open-breakdown/design.md.
-type prChecksQuery struct {
-	Repository struct {
-		URL          string
-		PullRequests struct {
-			Nodes    []prChecksNode
-			PageInfo struct {
-				HasNextPage bool
-				EndCursor   githubv4.String
-			}
-		} `graphql:"pullRequests(first: 25, states: $states, labels: $labels, orderBy: $orderBy, after: $cursor)"`
-	} `graphql:"repository(owner: $owner, name: $name)"`
+// URL is the repository's web URL on its own host, for
+// vcs.repository.url.full.
+type prRepo100[N any] struct {
+	URL          string
+	PullRequests prConn[N] `graphql:"pullRequests(first: 100, states: $states, labels: $labels, orderBy: $orderBy, after: $cursor)"`
+}
+
+type prRepo25[N any] struct {
+	URL          string
+	PullRequests prConn[N] `graphql:"pullRequests(first: 25, states: $states, labels: $labels, orderBy: $orderBy, after: $cursor)"`
+}
+
+// prQuery is the paginated GraphQL v4 query for pull requests, 100 per page,
+// with nodes of type N: prNode for the plain query, prItemsNode for the open
+// scan with PRItems and prTitleNode for the event scan with PRItems.
+// prHeavyQuery is it at 25 per page, for the open scan with PRChecks, with
+// prChecksNode, or prScanNode with PRItems too. $states and $labels are
+// nullable: nil means no server-side filter.
+type (
+	prQuery[N any] struct {
+		Repository prRepo100[N] `graphql:"repository(owner: $owner, name: $name)"`
+	}
+	prHeavyQuery[N any] struct {
+		Repository prRepo25[N] `graphql:"repository(owner: $owner, name: $name)"`
+	}
+)
+
+// prShape is which optional fields a scan's query reads.
+type prShape uint8
+
+const (
+	// shapePlain reads prNode only: 100 PRs per page.
+	shapePlain prShape = iota
+	// shapeChecks adds the checks fields: 25 PRs per page.
+	shapeChecks
+	// shapeItems adds the title and the first approving review.
+	shapeItems
+	// shapeChecksItems adds both: 25 PRs per page.
+	shapeChecksItems
+	// shapeTitle adds the title, for the event scan with PRItems.
+	shapeTitle
+)
+
+// openShape returns the shape of the open scan.
+func (c *PRCollector) openShape() prShape {
+	switch {
+	case c.cfg.PRChecks && c.cfg.PRItems:
+		return shapeChecksItems
+	case c.cfg.PRChecks:
+		return shapeChecks
+	case c.cfg.PRItems:
+		return shapeItems
+	}
+	return shapePlain
+}
+
+// eventShape returns the shape of the event scan.
+func (c *PRCollector) eventShape() prShape {
+	if c.cfg.PRItems {
+		return shapeTitle
+	}
+	return shapePlain
 }
 
 // PRCollectorConfig holds configurable limits for the PR collector.
@@ -134,6 +217,11 @@ type PRCollectorConfig struct {
 	// PRChecks makes the open scan read each PR's checks state and
 	// mergeability, for github.pr.checks.
 	PRChecks bool
+	// PRItems records one series per open PR (vcs.change.duration and
+	// vcs.change.time_to_approval) and per PR merged in the last 30 days
+	// (vcs.change.time_to_merge). The open scan then also reads each PR's
+	// title and first approving review, and the event scan its title.
+	PRItems bool
 }
 
 // PRCollector fetches PRs via GraphQL and records OTel metrics.
@@ -152,6 +240,10 @@ type PRCollector struct {
 	// not yet added, which recordEvents adds one cycle after the series is
 	// created at zero. Only recordEvents and Collect read or write it.
 	mergers map[string]map[mergerKey]int64
+	// mergedItems holds, per repo FullName, the PRs merged in the last 30
+	// days that the event scan saw, by PR number, for vcs.change.time_to_merge.
+	// Only Collect reads or writes it, in repo order after the workers.
+	mergedItems map[string]map[int]prMergedItem
 
 	// Server-side filter arguments derived from the PR filters; nil means
 	// no server-side filter.
@@ -177,6 +269,10 @@ type PRCollector struct {
 	ageBucket    metric.Int64ObservableGauge
 	// checks is nil unless PRChecks.
 	checks metric.Int64ObservableGauge
+	// duration, timeToApproval and timeToMerge are nil unless PRItems.
+	duration       metric.Float64ObservableGauge
+	timeToApproval metric.Float64ObservableGauge
+	timeToMerge    metric.Float64ObservableGauge
 }
 
 // NewPRCollector creates a PRCollector that records metrics on the given meter.
@@ -202,6 +298,8 @@ func NewPRCollector(
 
 		windows: make(map[string]*eventWindow),
 		mergers: make(map[string]map[mergerKey]int64),
+
+		mergedItems: make(map[string]map[int]prMergedItem),
 	}
 	c.labels, c.eventStates, c.skipOpen = serverSideFilters(filterCfg)
 
@@ -313,6 +411,27 @@ func NewPRCollector(
 		}
 	}
 
+	if cfg.PRItems {
+		if c.duration, err = meter.Float64ObservableGauge(semconv.MetricVCSChangeDuration,
+			metric.WithDescription("Time a pull request has been open, one series per open pull request."),
+			metric.WithUnit("s"),
+		); err != nil {
+			return nil, fmt.Errorf("register %s: %w", semconv.MetricVCSChangeDuration, err)
+		}
+		if c.timeToApproval, err = meter.Float64ObservableGauge(semconv.MetricVCSChangeTimeToApproval,
+			metric.WithDescription("Time from creation to the first approval of an open pull request."),
+			metric.WithUnit("s"),
+		); err != nil {
+			return nil, fmt.Errorf("register %s: %w", semconv.MetricVCSChangeTimeToApproval, err)
+		}
+		if c.timeToMerge, err = meter.Float64ObservableGauge(semconv.MetricVCSChangeTimeToMerge,
+			metric.WithDescription("Time from creation to merge of a pull request merged in the last 30 days."),
+			metric.WithUnit("s"),
+		); err != nil {
+			return nil, fmt.Errorf("register %s: %w", semconv.MetricVCSChangeTimeToMerge, err)
+		}
+	}
+
 	return c, nil
 }
 
@@ -376,6 +495,44 @@ type prStats struct {
 	checksCount map[checksKey]int64
 	// oldestOpenAge is the age in seconds of the oldest open PR, or 0 if none.
 	oldestOpenAge float64
+	// items holds the open selected PRs; empty unless PRItems.
+	items []prOpenItem
+	// merged holds the retained PRs merged in the last 30 days; empty unless
+	// PRItems.
+	merged []prMergedItem
+}
+
+// prItemID is what identifies a PR in the per-PR series.
+type prItemID struct {
+	number  int
+	title   string
+	headRef string
+	// author is the github.pr.author value, empty without PRAuthor.
+	author string
+}
+
+// prOpenItem is an open PR for vcs.change.duration and
+// vcs.change.time_to_approval.
+type prOpenItem struct {
+	prItemID
+	// state is the vcs.change.state value: open, or wip for a draft.
+	state string
+	// open is the seconds from creation to the open scan.
+	open float64
+	// approval is the seconds from creation to the first approving review;
+	// valid when approved.
+	approval float64
+	approved bool
+}
+
+// prMergedItem is a PR merged in the last 30 days, for
+// vcs.change.time_to_merge.
+type prMergedItem struct {
+	prItemID
+	repoURL  string
+	mergedAt time.Time
+	// toMerge is the seconds from creation to merge.
+	toMerge float64
 }
 
 type stateLabel struct{ state, label, author string }
@@ -395,6 +552,9 @@ type prEvents struct {
 	mergers map[mergerKey]int64
 	// ended holds the PRs merged or closed in the window.
 	ended []endedPR
+	// merged holds the PRs merged in the window, for time_to_merge; empty
+	// unless PRItems.
+	merged []prMergedItem
 	// counted maps each event counted in this scan to its time.
 	counted map[eventKey]time.Time
 }
@@ -536,6 +696,9 @@ func (c *PRCollector) Collect(ctx context.Context, target string, repos []discov
 			continue
 		}
 		c.recordEvents(ctx, target, repo, w.events, w.stats)
+		if c.cfg.PRItems {
+			w.stats.merged = c.retainMerged(repo.FullName, w.events.merged, until)
+		}
 		if w.ok {
 			c.windows[repo.FullName] = nextWindow(w.since, w.counted, w.events.counted)
 		}
@@ -557,7 +720,40 @@ func (c *PRCollector) Collect(ctx context.Context, target string, repos []discov
 			delete(c.mergers, name)
 		}
 	}
+	for name := range c.mergedItems {
+		if !current[name] {
+			delete(c.mergedItems, name)
+		}
+	}
 	return coll, nil
+}
+
+// itemWindow is how long a merged PR keeps its vcs.change.time_to_merge series.
+const itemWindow = 30 * 24 * time.Hour
+
+// retainMerged adds the PRs merged in this cycle's window to the repo's
+// retained set, drops those merged more than 30 days before until, and
+// returns a snapshot. SIMPLIFIED: the set lives in memory, so a restart
+// empties it and nothing refills it; the upgrade path is a first-cycle scan
+// of the merged PRs updated in the last 30 days.
+func (c *PRCollector) retainMerged(repo string, merged []prMergedItem, until time.Time) []prMergedItem {
+	kept := c.mergedItems[repo]
+	if kept == nil {
+		kept = make(map[int]prMergedItem)
+		c.mergedItems[repo] = kept
+	}
+	for _, m := range merged {
+		kept[m.number] = m
+	}
+	snapshot := make([]prMergedItem, 0, len(kept))
+	for n, m := range kept {
+		if m.mergedAt.Before(until.Add(-itemWindow)) {
+			delete(kept, n)
+			continue
+		}
+		snapshot = append(snapshot, m)
+	}
+	return snapshot
 }
 
 // nextWindow keeps the counted events the next scan, which starts at since,
@@ -616,7 +812,7 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 	states := []githubv4.PullRequestState{githubv4.PullRequestStateOpen}
 	order := githubv4.IssueOrder{Field: githubv4.IssueOrderFieldCreatedAt, Direction: githubv4.OrderDirectionAsc}
 
-	repoURL, err := c.paginate(ctx, repo, &states, order, c.cfg.PRChecks, func(n *prChecksNode) bool {
+	repoURL, err := c.paginate(ctx, repo, &states, order, c.openShape(), func(n *prScanNode) bool {
 		pr := &n.prNode
 		state, labels, ok := c.match(pr)
 		if !ok {
@@ -646,6 +842,19 @@ func (c *PRCollector) scanOpen(ctx context.Context, repo discovery.Repo) (prStat
 			for _, l := range labels {
 				stats.checksCount[checksKey{state: state, label: l, checks: checks, mergeable: mergeable}]++
 			}
+		}
+
+		if c.cfg.PRItems {
+			item := prOpenItem{
+				prItemID: c.itemID(pr, n.Title),
+				state:    changeState(state),
+				open:     scanTime.Sub(pr.CreatedAt).Seconds(),
+			}
+			if len(n.Approved.Nodes) > 0 {
+				item.approved = true
+				item.approval = n.Approved.Nodes[0].SubmittedAt.Sub(pr.CreatedAt).Seconds()
+			}
+			stats.items = append(stats.items, item)
 		}
 
 		if state == semconv.AttrGitHubPrStateOpen {
@@ -698,7 +907,7 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 	}
 	order := githubv4.IssueOrder{Field: githubv4.IssueOrderFieldUpdatedAt, Direction: githubv4.OrderDirectionDesc}
 
-	_, err := c.paginate(ctx, repo, c.eventStates, order, false, func(node *prChecksNode) bool {
+	repoURL, err := c.paginate(ctx, repo, c.eventStates, order, c.eventShape(), func(node *prScanNode) bool {
 		pr := &node.prNode
 		cont := pr.UpdatedAt.After(since)
 		state, _, ok := c.match(pr)
@@ -721,6 +930,13 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 				n.merged++
 			}
 			ev.ended = append(ev.ended, ended(pr, *pr.MergedAt, author))
+			if c.cfg.PRItems {
+				ev.merged = append(ev.merged, prMergedItem{
+					prItemID: c.itemID(pr, node.Title),
+					mergedAt: *pr.MergedAt,
+					toMerge:  pr.MergedAt.Sub(pr.CreatedAt).Seconds(),
+				})
+			}
 			if !hasApprovedReview(pr.Reviews.Nodes) {
 				n.automerged++
 			}
@@ -735,6 +951,9 @@ func (c *PRCollector) scanEvents(ctx context.Context, repo discovery.Repo, since
 	})
 	if err != nil {
 		return prEvents{}, err
+	}
+	for i := range ev.merged {
+		ev.merged[i].repoURL = repoURL
 	}
 	return ev, nil
 }
@@ -787,18 +1006,17 @@ func mergedAttrs(base []attribute.KeyValue, k mergerKey) metric.MeasurementOptio
 		attribute.String(semconv.AttrGitHubPrMergedBy, k.mergedBy)), k.author)
 }
 
-// paginate runs the PR query with the given states and order, calling visit
-// for each node. With checks it runs prChecksQuery, else prQuery, whose nodes
-// carry no checks fields. It stops after the last page, or after a page in
-// which visit returned false for the last node. It returns the repository's
-// web URL from the first page.
+// paginate runs the PR query of the given shape with the given states and
+// order, calling visit for each node. It stops after the last page, or after
+// a page in which visit returned false for the last node. It returns the
+// repository's web URL from the first page.
 func (c *PRCollector) paginate(
 	ctx context.Context,
 	repo discovery.Repo,
 	states *[]githubv4.PullRequestState,
 	order githubv4.IssueOrder,
-	checks bool,
-	visit func(*prChecksNode) bool,
+	shape prShape,
+	visit func(*prScanNode) bool,
 ) (repoURL string, err error) {
 	var cursor *githubv4.String
 	for {
@@ -811,7 +1029,7 @@ func (c *PRCollector) paginate(
 			"cursor":  cursor,
 		}
 
-		page, err := c.queryPage(ctx, vars, checks)
+		page, err := c.queryPage(ctx, vars, shape)
 		if err != nil {
 			return "", fmt.Errorf("graphql PR query for %s: %w", repo.FullName, err)
 		}
@@ -834,27 +1052,56 @@ func (c *PRCollector) paginate(
 // prPage is one page of PRs and the repository's web URL.
 type prPage struct {
 	url     string
-	nodes   []prChecksNode
+	nodes   []prScanNode
 	hasNext bool
 	end     githubv4.String
 }
 
-// queryPage reads one page with prChecksQuery or prQuery.
-func (c *PRCollector) queryPage(ctx context.Context, vars map[string]interface{}, checks bool) (prPage, error) {
-	if checks {
-		var q prChecksQuery
+// queryPage reads one page of the query of the given shape.
+func (c *PRCollector) queryPage(ctx context.Context, vars map[string]interface{}, shape prShape) (prPage, error) {
+	switch shape {
+	case shapeChecks:
+		var q prHeavyQuery[prChecksNode]
 		err := c.gql.Query(ctx, &q, vars)
-		p := q.Repository.PullRequests
-		return prPage{q.Repository.URL, p.Nodes, p.PageInfo.HasNextPage, p.PageInfo.EndCursor}, err
+		return scanPage(q.Repository.URL, q.Repository.PullRequests, func(n prChecksNode) prScanNode {
+			return prScanNode{prNode: n.prNode, prChecksFields: n.prChecksFields}
+		}), err
+	case shapeChecksItems:
+		var q prHeavyQuery[prScanNode]
+		err := c.gql.Query(ctx, &q, vars)
+		return scanPage(q.Repository.URL, q.Repository.PullRequests, func(n prScanNode) prScanNode { return n }), err
+	case shapeItems:
+		var q prQuery[prItemsNode]
+		err := c.gql.Query(ctx, &q, vars)
+		return scanPage(q.Repository.URL, q.Repository.PullRequests, func(n prItemsNode) prScanNode {
+			return prScanNode{prNode: n.prNode, prTitleField: n.prTitleField, prApprovalField: n.prApprovalField}
+		}), err
+	case shapeTitle:
+		var q prQuery[prTitleNode]
+		err := c.gql.Query(ctx, &q, vars)
+		return scanPage(q.Repository.URL, q.Repository.PullRequests, func(n prTitleNode) prScanNode {
+			return prScanNode{prNode: n.prNode, prTitleField: n.prTitleField}
+		}), err
 	}
-	var q prQuery
+	var q prQuery[prNode]
 	err := c.gql.Query(ctx, &q, vars)
-	p := q.Repository.PullRequests
-	nodes := make([]prChecksNode, len(p.Nodes))
-	for i := range p.Nodes {
-		nodes[i].prNode = p.Nodes[i]
+	return scanPage(q.Repository.URL, q.Repository.PullRequests, func(n prNode) prScanNode {
+		return prScanNode{prNode: n}
+	}), err
+}
+
+// scanPage converts a page of nodes of any shape to a prPage.
+func scanPage[N any](url string, conn prConn[N], scan func(N) prScanNode) prPage {
+	nodes := make([]prScanNode, len(conn.Nodes))
+	for i, n := range conn.Nodes {
+		nodes[i] = scan(n)
 	}
-	return prPage{q.Repository.URL, nodes, p.PageInfo.HasNextPage, p.PageInfo.EndCursor}, err
+	return prPage{url, nodes, conn.PageInfo.HasNextPage, conn.PageInfo.EndCursor}
+}
+
+// itemID returns the identity of a PR in the per-PR series.
+func (c *PRCollector) itemID(pr *prNode, title string) prItemID {
+	return prItemID{number: pr.Number, title: title, headRef: pr.HeadRefName, author: c.author(pr)}
 }
 
 // match applies the PR filters and returns the normalised state and labels.
@@ -998,6 +1245,10 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 				}
 			}
 
+			if c.duration != nil {
+				c.observeItems(obs, base, &r.stats)
+			}
+
 			// pr.review_status
 			for rs, cnt := range r.stats.reviewStatusCount {
 				attrs := append(append([]attribute.KeyValue{}, base...), //nolint:gocritic
@@ -1009,11 +1260,43 @@ func (c *PRCollector) ObservableRegistration(coll *PRCollection) metric.Callback
 	}
 }
 
+// observeItems observes the per-PR series of a repo: vcs.change.duration and
+// vcs.change.time_to_approval for each open PR, vcs.change.time_to_merge for
+// each retained merged PR. base holds the exporter.target and repository
+// attributes.
+func (c *PRCollector) observeItems(obs metric.Observer, base []attribute.KeyValue, stats *prStats) {
+	itemAttrs := func(url string, id prItemID, extra ...attribute.KeyValue) metric.MeasurementOption {
+		attrs := make([]attribute.KeyValue, 0, len(base)+len(extra)+4)
+		attrs = append(attrs, base...)
+		if url != "" {
+			attrs = append(attrs, attribute.String(semconv.AttrVCSRepositoryURLFull, url))
+		}
+		attrs = append(attrs,
+			attribute.String(semconv.AttrVCSChangeID, strconv.Itoa(id.number)),
+			attribute.String(semconv.AttrVCSChangeTitle, id.title),
+			attribute.String(semconv.AttrVCSRefHeadName, id.headRef))
+		return authorAttrs(append(attrs, extra...), id.author)
+	}
+	for _, it := range stats.items {
+		obs.ObserveFloat64(c.duration, it.open,
+			itemAttrs(stats.repoURL, it.prItemID, attribute.String(semconv.AttrVCSChangeState, it.state)))
+		if it.approved {
+			obs.ObserveFloat64(c.timeToApproval, it.approval, itemAttrs(stats.repoURL, it.prItemID))
+		}
+	}
+	for _, m := range stats.merged {
+		obs.ObserveFloat64(c.timeToMerge, m.toMerge, itemAttrs(m.repoURL, m.prItemID))
+	}
+}
+
 // ObservableInstruments returns the observable instruments for batch RegisterCallback.
 func (c *PRCollector) ObservableInstruments() []metric.Observable {
 	obs := []metric.Observable{c.prCount, c.prAge, c.reviewStatus, c.ageBucket}
 	if c.checks != nil {
 		obs = append(obs, c.checks)
+	}
+	if c.duration != nil {
+		obs = append(obs, c.duration, c.timeToApproval, c.timeToMerge)
 	}
 	return obs
 }
@@ -1068,7 +1351,7 @@ func ageBucket(age time.Duration) string {
 // checksState returns the github.pr.checks_state of a PR: the state of its
 // head commit's status check rollup, none without a rollup. EXPECTED, a
 // required check that has not reported, is pending.
-func (n *prChecksNode) checksState() string {
+func (n *prChecksFields) checksState() string {
 	if len(n.Commits.Nodes) == 0 || n.Commits.Nodes[0].Commit.StatusCheckRollup == nil {
 		return semconv.AttrGitHubPrChecksStateNone
 	}
