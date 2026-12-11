@@ -98,6 +98,27 @@ type gqlPR struct {
 	// strictly and rejects them.
 	Mergeable string               `json:"mergeable,omitempty"`
 	Commits   *gqlNodes[gqlCommit] `json:"commits,omitempty"`
+	// Title is served only to the queries of collection.pr_items, which ask
+	// for it; Approved only to the open scan of collection.pr_items.
+	Title    string                    `json:"title,omitempty"`
+	Approved *gqlNodes[gqlSubmittedAt] `json:"approved,omitempty"`
+}
+
+// gqlSubmittedAt is a node of reviews(states: APPROVED, first: 1).
+type gqlSubmittedAt struct {
+	SubmittedAt time.Time `json:"submittedAt"`
+}
+
+// titled sets the PR's title and the submission time of its first
+// approving review, which is zero for none.
+func (p gqlPR) titled(title string, approvedAt time.Time) gqlPR {
+	p.Title = title
+	if !approvedAt.IsZero() {
+		p.Approved = &gqlNodes[gqlSubmittedAt]{Nodes: []gqlSubmittedAt{{SubmittedAt: approvedAt}}}
+	} else {
+		p.Approved = &gqlNodes[gqlSubmittedAt]{Nodes: []gqlSubmittedAt{}}
+	}
+	return p
 }
 
 // gqlCommit is the head commit node of commits(last: 1); a nil rollup is a
@@ -306,6 +327,9 @@ func (m *mockGitHub) graphql(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, map[string]any{"data": map[string]any{"repository": m.issueCounts(fullName, req.Variables.States)}})
 		return
+	case known && strings.Contains(req.Query, "issues(first: 100, states: OPEN, after: $cursor)"):
+		writeJSON(w, map[string]any{"data": map[string]any{"repository": m.openIssues(fullName)}})
+		return
 	case known && req.Variables.FilterBy != nil && strings.Contains(req.Query, "issues(first: 100, states: OPEN, filterBy: $filterBy"):
 		writeJSON(w, map[string]any{"data": map[string]any{"repository": m.dashboard(fullName, req.Variables.FilterBy.CreatedBy)}})
 		return
@@ -337,6 +361,17 @@ func (m *mockGitHub) graphql(w http.ResponseWriter, r *http.Request) {
 	if !strings.Contains(req.Query, "statusCheckRollup") {
 		for i := range out {
 			out[i].Mergeable, out[i].Commits = "", nil
+		}
+	}
+
+	// Like Mergeable and Commits, the item fields are decoded strictly: serve
+	// each only to the query that asks for it.
+	for i := range out {
+		if !strings.Contains(req.Query, "title") {
+			out[i].Title = ""
+		}
+		if !strings.Contains(req.Query, "approved: reviews(") {
+			out[i].Approved = nil
 		}
 	}
 
@@ -464,6 +499,25 @@ func (m *mockGitHub) issueCounts(fullName string, states []string) map[string]an
 		"oldest": map[string]any{"nodes": oldest},
 		"labels": map[string]any{
 			"nodes":    labelNodes,
+			"pageInfo": map[string]any{"hasNextPage": false, "endCursor": ""},
+		},
+	}
+}
+
+// openIssues returns the open issue listing's repository: its web URL and
+// the open issues with their number (their position in the fixture plus one),
+// title and creation time. The fixtures stay under 100 issues per repo.
+func (m *mockGitHub) openIssues(fullName string) map[string]any {
+	nodes := []map[string]any{}
+	for i, iss := range m.fixtureIss[fullName] {
+		if iss.State == "OPEN" {
+			nodes = append(nodes, map[string]any{"number": i + 1, "title": iss.Title, "createdAt": iss.CreatedAt})
+		}
+	}
+	return map[string]any{
+		"url": m.URL + "/" + fullName,
+		"issues": map[string]any{
+			"nodes":    nodes,
 			"pageInfo": map[string]any{"hasNextPage": false, "endCursor": ""},
 		},
 	}
@@ -670,17 +724,17 @@ func (m *mockGitHub) recordEventPRs(fullName string, now time.Time) {
 	merged := gqlPR{
 		Number: m.nextNumber, State: "MERGED", CreatedAt: now, UpdatedAt: now,
 		MergedAt: &now, ClosedAt: &now, HeadRefName: "feat/e2e", Author: dev,
-		Additions: 120, Deletions: 30,
+		Additions: 120, Deletions: 30, Title: "feat: e2e merged",
 	}
 	closed := gqlPR{
 		Number: m.nextNumber + 1, State: "CLOSED", CreatedAt: now, UpdatedAt: now,
 		ClosedAt: &now, HeadRefName: "feat/e2e-closed", Author: dev,
-		Additions: 8, Deletions: 2,
+		Additions: 8, Deletions: 2, Title: "fix: e2e closed",
 	}
 	botMerged := gqlPR{
 		Number: m.nextNumber + 2, State: "MERGED", CreatedAt: now, UpdatedAt: now,
 		MergedAt: &now, ClosedAt: &now, HeadRefName: "renovate/e2e", Author: bot,
-		Additions: 6, Deletions: 4,
+		Additions: 6, Deletions: 4, Title: "chore(deps): update e2e",
 	}
 	m.nextNumber += 3
 	m.eventPRs[fullName] = append(m.eventPRs[fullName], merged, closed, botMerged)
@@ -716,15 +770,18 @@ func fixturePRs(now time.Time) map[string][]gqlPR {
 	return map[string][]gqlPR{
 		e2eOrg + "/repo-a": {
 			gqlPR{Number: 1, State: "OPEN", CreatedAt: c1, UpdatedAt: u1, HeadRefName: "renovate/foo", Author: bot,
-				Labels: labels("dependencies"), Reviews: reviews("APPROVED"), ReviewDecision: &approved}.checks("MERGEABLE", "SUCCESS"),
+				Labels: labels("dependencies"), Reviews: reviews("APPROVED"), ReviewDecision: &approved}.checks("MERGEABLE", "SUCCESS").
+				titled("chore(deps): update foo", c1.Add(time.Hour)),
 			gqlPR{Number: 2, State: "OPEN", CreatedAt: c2, UpdatedAt: u2, HeadRefName: "fix/bar", Author: dev,
-				Labels: labels("bug"), Reviews: reviews("CHANGES_REQUESTED"), ReviewDecision: &changes}.checks("CONFLICTING", "FAILURE"),
+				Labels: labels("bug"), Reviews: reviews("CHANGES_REQUESTED"), ReviewDecision: &changes}.checks("CONFLICTING", "FAILURE").
+				titled("fix: bar", time.Time{}),
 			gqlPR{Number: 3, State: "OPEN", IsDraft: true, CreatedAt: c3, UpdatedAt: u3, HeadRefName: "feat/wip", Author: dev,
-				Labels: labels("dependencies")}.checks("UNKNOWN", ""),
+				Labels: labels("dependencies")}.checks("UNKNOWN", "").titled("feat: wip", time.Time{}),
 		},
 		e2eOrg + "/repo-b": {
 			gqlPR{Number: 1, State: "OPEN", CreatedAt: c4, UpdatedAt: u4, HeadRefName: "feat/baz", Author: dev,
-				Labels: labels("enhancement"), Reviews: reviews(), ReviewDecision: &pending}.checks("MERGEABLE", "PENDING"),
+				Labels: labels("enhancement"), Reviews: reviews(), ReviewDecision: &pending}.checks("MERGEABLE", "PENDING").
+				titled("feat: baz", time.Time{}),
 		},
 	}
 }

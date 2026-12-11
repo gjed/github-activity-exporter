@@ -104,6 +104,31 @@
 {% call m.panel(st, "Oldest open issue age by repo", m.brief(ctx, "github.issue.age"), "s") %}
 {{- m.target("A", m.expr(ctx, st, "github.issue.age", "max", by=repo), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
 {% endcall %}
+{#- Empty unless a target sets collection.issue_items. One row per open issue,
+    the 20 open the longest, linked to the issue on the host in
+    vcs.repository.url.full, a hidden column (see the PR dashboard). -#}
+{%- set issue_cols = ["vcs.owner.name", "vcs.repository.name", "vcs.repository.url.full", "github.issue.number", "github.issue.title"] -%}
+{%- set issue_url = '${__data.fields["vcs.repository.url.full"]}/issues/${__data.fields["github.issue.number"]}' -%}
+{%- set issue_overrides = [
+  { "matcher": { "id": "byName", "options": "vcs.repository.url.full" }, "properties": [
+    { "id": "custom.hidden", "value": true }
+  ] },
+  { "matcher": { "id": "byName", "options": "github.issue.title" }, "properties": [
+    { "id": "links", "value": [{ "title": "Open the issue", "url": issue_url, "targetBlank": true }] }
+  ] }
+] -%}
+{%- set issue_transformations = [
+  { "id": "sortBy", "options": { "fields": {}, "sort": [{ "field": "Value", "desc": true }] } },
+  { "id": "limit", "options": { "limitField": 20 } },
+  { "id": "organize", "options": {
+    "excludeByName": { "Time": true },
+    "indexByName": { "vcs.owner.name": 0, "vcs.repository.name": 1, "github.issue.number": 2, "github.issue.title": 3, "Value": 4 },
+    "renameByName": { "Value": "Open for" }
+  } }
+] -%}
+{% call m.panel(st, "Oldest open issues", m.brief(ctx, "github.issue.open.duration", "The 20 issues open the longest. Needs collection.issue_items. The title links to the issue."), "s", type="table", overrides=issue_overrides, transformations=issue_transformations) %}
+{{- m.target("A", m.expr(ctx, st, "github.issue.open.duration", "max", by=issue_cols), "", instant=true, table=true) -}}
+{% endcall %}
 {#- Empty unless a target sets collection.milestones. A milestone is one series
     set per repo, number and title; an item is finished when it is closed or
     merged. Overdue: past its due date with open items left, so a milestone

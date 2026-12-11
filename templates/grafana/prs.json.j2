@@ -1,7 +1,7 @@
 {#-
   PR dashboard (dashboards/github-activity-prs.json): the PR flow, size, close
   duration and automerge ratio by author and by repo, the github.pr.*
-  metrics. Macros: _macros.j2.
+  metrics, and the oldest open PRs from vcs.change.duration. Macros: _macros.j2.
 
   The by-author panels need collection.pr_author: the matcher drops the series
   recorded without github.pr.author. The by-repo panels are filtered by the
@@ -62,9 +62,36 @@
 {% call m.panel(st, "Automerge ratio by repo", m.brief(ctx, ["github.pr.automerged", "github.pr.merged"]), "percentunit") %}
 {{- m.target("A", m.ratio(m.expr(ctx, st, "github.pr.automerged", "rate", by=repo, matchers=author), m.expr(ctx, st, "github.pr.merged", "rate", by=repo, matchers=author)), "{{vcs.owner.name}}/{{vcs.repository.name}}") -}}
 {% endcall %}
-{#- Scope: the PR data only; vcs.change.count is the open PR count. -#}
+{#- Empty unless a target sets collection.pr_items. One row per open PR, the
+    20 open the longest, linked to the PR on the host in vcs.repository.url.full,
+    which is a hidden column: a field a transformation excludes is gone from
+    ${__data.fields}. The title carries the link. -#}
+{%- set pr_cols = ["vcs.owner.name", "vcs.repository.name", "vcs.repository.url.full", "vcs.change.id", "vcs.change.title", "vcs.ref.head.name", "vcs.change.state"] -%}
+{%- set pr_url = '${__data.fields["vcs.repository.url.full"]}/pull/${__data.fields["vcs.change.id"]}' -%}
+{%- set pr_overrides = [
+  { "matcher": { "id": "byName", "options": "vcs.repository.url.full" }, "properties": [
+    { "id": "custom.hidden", "value": true }
+  ] },
+  { "matcher": { "id": "byName", "options": "vcs.change.title" }, "properties": [
+    { "id": "links", "value": [{ "title": "Open the pull request", "url": pr_url, "targetBlank": true }] }
+  ] }
+] -%}
+{%- set pr_transformations = [
+  { "id": "sortBy", "options": { "fields": {}, "sort": [{ "field": "Value", "desc": true }] } },
+  { "id": "limit", "options": { "limitField": 20 } },
+  { "id": "organize", "options": {
+    "excludeByName": { "Time": true },
+    "indexByName": { "vcs.owner.name": 0, "vcs.repository.name": 1, "vcs.change.id": 2, "vcs.change.title": 3, "vcs.ref.head.name": 4, "vcs.change.state": 5, "Value": 6 },
+    "renameByName": { "Value": "Open for" }
+  } }
+] -%}
+{{ m.row(st, "Oldest open PRs") }}
+{% call m.panel(st, "Oldest open PRs", m.brief(ctx, "vcs.change.duration", "The 20 pull requests open the longest. Needs collection.pr_items. The title links to the pull request."), "s", type="table", overrides=pr_overrides, transformations=pr_transformations) %}
+{{- m.target("A", m.expr(ctx, st, "vcs.change.duration", "max", by=pr_cols, matchers=author), "", instant=true, table=true) -}}
+{% endcall %}
+{#- Scope: the PR data only; the vcs.change.* metrics are the open PR count and the per-PR series. -#}
 {%- for name in st.used -%}
-{%- if not (name is startingwith("github.pr.") or name == "vcs.change.count") %}{{ dashboard_metric_out_of_scope(name) }}{% endif -%}
+{%- if not (name is startingwith("github.pr.") or name is startingwith("vcs.change.")) %}{{ dashboard_metric_out_of_scope(name) }}{% endif -%}
 {%- endfor %}
 {% call m.tail("GitHub Activity PRs", "github-activity-prs", ["github", "generated"]) -%}
 {{ m.github_variables(ctx, st) }},
