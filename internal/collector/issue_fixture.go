@@ -17,6 +17,8 @@ import (
 
 // ExportedIssueNode is a fixture issue for FixtureIssueClient.
 type ExportedIssueNode struct {
+	// Number is the issue number; 0 means its position in Issues plus 1.
+	Number    int
 	State     string // "OPEN" or "CLOSED"
 	Title     string
 	Body      string
@@ -41,6 +43,8 @@ type FixtureIssueClient struct {
 	PageSize int
 	// Err, when set, fails every query.
 	Err error
+	// ItemsErr, when set, fails every open issue listing (WithIssueItems).
+	ItemsErr error
 	// RawErr, when set, fails every batched query (QueryRaw) as a whole.
 	RawErr error
 	// AliasErrors maps a repo name to the GraphQL error type its alias gets in
@@ -129,7 +133,7 @@ func (f *FixtureIssueClient) query(ctx context.Context, q interface{}, vars map[
 
 // FixtureIssueRequest records one query.
 type FixtureIssueRequest struct {
-	// Query is "issue-count", "issue-list", "dashboard" or "pr".
+	// Query is "issue-count", "issue-list", "issue-items", "dashboard" or "pr".
 	Query  string
 	States []string
 	// CreatedBy is the $filterBy.createdBy login, empty when unset.
@@ -173,6 +177,8 @@ func (f *FixtureIssueClient) serve(ctx context.Context, q interface{}, vars map[
 		req.Query = "issue-count"
 	case *issueListQuery:
 		req.Query = "issue-list"
+	case *issueItemsQuery:
+		req.Query = "issue-items"
 	case *dashboardQuery:
 		req.Query = "dashboard"
 	default:
@@ -188,6 +194,9 @@ func (f *FixtureIssueClient) serve(ctx context.Context, q interface{}, vars map[
 
 	if f.Err != nil {
 		return f.Err
+	}
+	if f.ItemsErr != nil && req.Query == "issue-items" {
+		return f.ItemsErr
 	}
 	size := f.PageSize
 	if size <= 0 {
@@ -213,6 +222,28 @@ func (f *FixtureIssueClient) serve(ctx context.Context, q interface{}, vars map[
 				n.Labels.Nodes = append(n.Labels.Nodes, struct{ Name string }{Name: l})
 			}
 			q.Repository.Issues.Nodes = append(q.Repository.Issues.Nodes, n)
+		}
+		q.Repository.Issues.PageInfo = pageInfo{HasNextPage: next, EndCursor: end}
+	case *issueItemsQuery:
+		owner, _ := vars["owner"].(githubv4.String)
+		name, _ := vars["name"].(githubv4.String)
+		q.Repository.URL = "https://github.com/" + string(owner) + "/" + string(name)
+		var open []ExportedIssueNode
+		for i, iss := range f.Issues {
+			if iss.Number == 0 {
+				iss.Number = i + 1
+			}
+			if strings.EqualFold(iss.State, "OPEN") {
+				open = append(open, iss)
+			}
+		}
+		page, next, end := pageOf(open, offset, size)
+		for _, iss := range page {
+			q.Repository.Issues.Nodes = append(q.Repository.Issues.Nodes, struct {
+				Number    int
+				Title     string
+				CreatedAt time.Time
+			}{iss.Number, iss.Title, iss.CreatedAt})
 		}
 		q.Repository.Issues.PageInfo = pageInfo{HasNextPage: next, EndCursor: end}
 	case *dashboardQuery:
