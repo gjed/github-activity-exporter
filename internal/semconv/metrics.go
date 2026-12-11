@@ -27,6 +27,10 @@ const (
 	// Number of GitHub issues grouped by state and label.
 	// Instrument: updowncounter, Unit: {issue}, Stability: development
 	MetricGitHubIssueCount = "github.issue.count"
+// MetricGitHubIssueOpenDuration is the metric name for github.issue.open.duration.
+	// The time an issue has been open, one series per open issue.
+	// Instrument: gauge, Unit: s, Stability: development
+	MetricGitHubIssueOpenDuration = "github.issue.open.duration"
 // MetricGitHubMilestoneDue is the metric name for github.milestone.due.
 	// Due date of the milestone, in seconds since the Unix epoch.
 	// Instrument: gauge, Unit: s, Stability: development
@@ -143,6 +147,18 @@ const (
 	// The number of open changes (pull requests) in a repository, by state and label.
 	// Instrument: updowncounter, Unit: {change}, Stability: release_candidate
 	MetricVCSChangeCount = "vcs.change.count"
+// MetricVCSChangeDuration is the metric name for vcs.change.duration.
+	// The time duration a change (pull request) has been open, one series per open pull request.
+	// Instrument: gauge, Unit: s, Stability: release_candidate
+	MetricVCSChangeDuration = "vcs.change.duration"
+// MetricVCSChangeTimeToApproval is the metric name for vcs.change.time_to_approval.
+	// The amount of time since its creation it took a change (pull request) to get the first approval.
+	// Instrument: gauge, Unit: s, Stability: development
+	MetricVCSChangeTimeToApproval = "vcs.change.time_to_approval"
+// MetricVCSChangeTimeToMerge is the metric name for vcs.change.time_to_merge.
+	// The amount of time since its creation it took a change (pull request) to get merged into the target ref.
+	// Instrument: gauge, Unit: s, Stability: development
+	MetricVCSChangeTimeToMerge = "vcs.change.time_to_merge"
 
 )
 
@@ -161,6 +177,7 @@ var Metrics = []MetricDef{
 	{Name: MetricGitHubDependabotAlertsEnabled, Instrument: "gauge", Unit: "1"},
 	{Name: MetricGitHubIssueAge, Instrument: "gauge", Unit: "s"},
 	{Name: MetricGitHubIssueCount, Instrument: "updowncounter", Unit: "{issue}"},
+	{Name: MetricGitHubIssueOpenDuration, Instrument: "gauge", Unit: "s"},
 	{Name: MetricGitHubMilestoneDue, Instrument: "gauge", Unit: "s"},
 	{Name: MetricGitHubMilestoneItems, Instrument: "gauge", Unit: "{item}"},
 	{Name: MetricGitHubPrAge, Instrument: "gauge", Unit: "s"},
@@ -200,4 +217,7 @@ var Metrics = []MetricDef{
 	{Name: MetricRenovateDashboardParseError, Instrument: "gauge", Unit: "{error}"},
 	{Name: MetricRenovateDashboardQueue, Instrument: "gauge", Unit: "{pr}"},
 	{Name: MetricVCSChangeCount, Instrument: "updowncounter", Unit: "{change}"},
+	{Name: MetricVCSChangeDuration, Instrument: "gauge", Unit: "s"},
+	{Name: MetricVCSChangeTimeToApproval, Instrument: "gauge", Unit: "s"},
+	{Name: MetricVCSChangeTimeToMerge, Instrument: "gauge", Unit: "s"},
 }
