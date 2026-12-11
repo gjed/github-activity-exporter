@@ -27,6 +27,8 @@ All metric names and attributes are defined in the OTel registry at [`registry/`
 | `github.repo.disk.usage`                    | Gauge         | Disk space per repo in bytes                         |
 | `github.repo.language.size`                 | Gauge         | Bytes per language, the 10 largest of each repo      |
 | `github.repo.info`                          | Gauge         | 1 per repo, by visibility, archived and template     |
+| `github.milestone.items`                    | Gauge         | Issues and PRs per milestone, by kind and state      |
+| `github.milestone.due`                      | Gauge         | Due date of a milestone, Unix seconds                |
 | `renovate.dashboard.queue`                  | Gauge         | Renovate dashboard PRs by queue state                |
 | `github_exporter.scrape.duration`           | Histogram     | Collection cycle duration in seconds                 |
 | `github_exporter.scrape.overruns`           | Counter       | Cycles longer than `collection_interval`             |
@@ -185,6 +187,31 @@ last_over_time({"github.repo.stars"}[10m]) * on ("exporter.target", "vcs.owner.n
 
 **Cardinality.** A repo has up to 5 series (`stars`, `forks`, `watchers`, `disk.usage`, `info`) and up to 10 `github.repo.language.size` series. A repo whose visibility, archived or template flag changes starts a new `github.repo.info` series and the old one ages out in the backend. The OpenTelemetry SDK allows 2,000 attribute sets per instrument, counted across all targets of the process, past which every new set goes to one `otel.metric.overflow="true"` series with no target, org or repo: the five per-repo gauges pass it at 2,000 repos collected by all targets together, and `github.repo.language.size` at 200 repos with 10 languages each. Measured on the user account `gjed` (31 repos): 31 series of each per-repo gauge and 75 language series, 230 in all, at most 8 languages in a repo. Watch the active series of your backend after enabling the setting.
 
+## Milestones
+
+`collection.milestones: true` (top level for every target, or per target under `targets[].collection`) records the progress of the open milestones of every repo of the target, and of the milestones closed in the last 30 days. It is off by default; with it off no `github.milestone.*` metric or attribute exists and the exporter reads no milestone. It needs no permission beyond the Issues read and Pull requests read every target requires (see [GitHub permissions](github-permissions.md)).
+
+| Metric                   | Series                                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `github.milestone.items` | Five per milestone (`{item}`): issues `open` and `closed`, and pull requests `open`, `closed` and `merged`, with `github.milestone.item.kind` and `github.milestone.item.state` |
+| `github.milestone.due`   | One per milestone that has a due date: Unix seconds (`s`), the milestone's `dueOn`; none for a milestone without one                                                            |
+
+Both carry `exporter.target`, `vcs.owner.name`, `vcs.repository.name`, `github.milestone.number` and `github.milestone.title`.
+
+- `github.milestone.item.kind` is `issue` or `pull_request`; `github.milestone.item.state` is `open`, `closed` or, for pull requests only, `merged`. A pull request closed without merging is `closed`. A state with no item is exported as 0, so a series does not appear and vanish as items move.
+- `github.milestone.number` is the number in the milestone's URL and identifies it within its repo; `github.milestone.title` is its title.
+- Progress is the items that are not open over all items. Overdue is `time() - due > 0`; filter it to milestones that still have open items, or a milestone that was closed late is listed for 30 days:
+
+```promql
+(time() - max by ("vcs.owner.name", "vcs.repository.name", "github.milestone.number", "github.milestone.title") (last_over_time({"github.milestone.due"}[10m]))) > 0
+and on ("vcs.owner.name", "vcs.repository.name", "github.milestone.number", "github.milestone.title")
+(sum by ("vcs.owner.name", "vcs.repository.name", "github.milestone.number", "github.milestone.title") (last_over_time({"github.milestone.items", "github.milestone.item.state"="open"}[10m])) > 0)
+```
+
+**Window.** A milestone has series while it is open, and for 30 days after it closes, so the dashboard shows what was finished recently; its series end then. The exporter keeps no state, so a deleted milestone, and every milestone of a repo that leaves discovery, have no series from the next cycle. A repo whose read fails has no `github.milestone.*` series that cycle, and counts in `github_exporter.api.errors` as for the other collectors.
+
+**Cardinality.** A milestone has 5 `github.milestone.items` series and at most 1 `github.milestone.due` series, bounded by the open and recently closed milestones of the repos. Renaming a milestone starts new series under the new title, and the old ones age out in the backend. The OpenTelemetry SDK allows 2,000 attribute sets per instrument, counted across all targets of the process, past which every new set goes to one `otel.metric.overflow="true"` series with no target, org or repo: `github.milestone.items` passes it at 400 milestones in all. Measured on 5 public repos (`microsoft/vscode`, `moby/moby`, `rust-lang/rust`, `helm/helm`, `prometheus/prometheus`): 32 open or recently closed milestones, 160 `items` and 14 `due` series, from 2 milestones in `prometheus/prometheus` to 14 in `microsoft/vscode`, equal to a `gh api graphql` read of the same milestones. Watch the active series of your backend after enabling the setting.
+
 ## Semantic conventions
 
 The registry follows the [OpenTelemetry semantic conventions](https://github.com/open-telemetry/semantic-conventions/tree/v1.45.0/model/vcs) v1.45.0, pinned in [`registry/manifest.yaml`](../registry/manifest.yaml), where they cover what the exporter records, and keeps project names where they do not. The `vcs.*` conventions are `release_candidate` in that version, so weaver live-check reports them as not stable.
@@ -214,6 +241,7 @@ These stay project names, because v1.45.0 has no equivalent:
 | `github.pr.review_status`, `github.pr.open.by_age`, `github.pr.checks`              | no equivalent                                                             |
 | `github.issue.*`, `github.dependabot.*`, `renovate.*`, `github_exporter.*`          | no issue, alert, Renovate or exporter conventions                         |
 | `github.repo.*`                                                                     | v1.45.0 has no stars, forks, watchers, disk usage, language or visibility |
+| `github.milestone.*`                                                                | v1.45.0 has no milestone or planning conventions                          |
 
 The per-PR `vcs.change.duration`, `vcs.change.time_to_merge` and `vcs.change.time_to_approval` need `vcs.ref.head.name`, so they are one series per PR; they are not recorded.
 
