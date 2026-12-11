@@ -791,6 +791,63 @@ func TestLoad(t *testing.T) {
 			errContains: "collection.milestones",
 		},
 		{
+			name: "collection.pr_items and issue_items default to false",
+			file: "testdata/pat_token.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if cfg.Targets[0].PRItems() || cfg.Targets[0].IssueItems() {
+					t.Error("PRItems() or IssueItems() = true, want false")
+				}
+			},
+		},
+		{
+			name: "collection.pr_items and issue_items global default and target override, independent",
+			file: "testdata/items.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				wantPR := map[string]bool{"inherits": true, "override": false}
+				wantIssue := map[string]bool{"inherits": false, "override": true}
+				for _, tg := range cfg.Targets {
+					if got := tg.PRItems(); got != wantPR[tg.Name] {
+						t.Errorf("target %q: PRItems() = %v, want %v", tg.Name, got, wantPR[tg.Name])
+					}
+					if got := tg.IssueItems(); got != wantIssue[tg.Name] {
+						t.Errorf("target %q: IssueItems() = %v, want %v", tg.Name, got, wantIssue[tg.Name])
+					}
+				}
+			},
+		},
+		{
+			name:    "collection.pr_items and issue_items from env",
+			file:    "testdata/pat_token.yaml",
+			envVars: map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_PR_ITEMS": "true", "GITHUB_ACTIVITY_EXPORTER_COLLECTION_ISSUE_ITEMS": "true"},
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if !cfg.Targets[0].PRItems() || !cfg.Targets[0].IssueItems() {
+					t.Error("PRItems() or IssueItems() = false, want true")
+				}
+			},
+		},
+		{
+			name:        "collection.pr_items non-boolean is error",
+			file:        "testdata/pr_items_bad.yaml",
+			wantErr:     true,
+			errContains: "pr_items",
+		},
+		{
+			name:        "collection.issue_items non-boolean is error",
+			file:        "testdata/issue_items_bad.yaml",
+			wantErr:     true,
+			errContains: "issue_items",
+		},
+		{
+			name:        "top-level collection.pr_items non-boolean in env is error",
+			file:        "testdata/pat_token.yaml",
+			envVars:     map[string]string{"GITHUB_ACTIVITY_EXPORTER_COLLECTION_PR_ITEMS": "maybe"},
+			wantErr:     true,
+			errContains: "collection.pr_items",
+		},
+		{
 			name: "telemetry defaults",
 			file: "testdata/pat_token.yaml",
 			check: func(t *testing.T, cfg *config.Config) {

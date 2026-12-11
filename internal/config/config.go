@@ -122,6 +122,11 @@ type Collection struct {
 	PRMergedBy bool `mapstructure:"pr_merged_by"`
 	// PRChecks is the default of TargetCollection.PRChecks. Defaults to false.
 	PRChecks bool `mapstructure:"pr_checks"`
+	// PRItems is the default of TargetCollection.PRItems. Defaults to false.
+	PRItems bool `mapstructure:"pr_items"`
+	// IssueItems is the default of TargetCollection.IssueItems. Defaults to
+	// false.
+	IssueItems bool `mapstructure:"issue_items"`
 	// DependabotAlerts is the default of TargetCollection.DependabotAlerts.
 	// Defaults to false.
 	DependabotAlerts bool `mapstructure:"dependabot_alerts"`
@@ -152,6 +157,15 @@ type TargetCollection struct {
 	// mergeability for the github.pr.checks gauge. nil in the file; Load
 	// sets it to the top-level collection.pr_checks.
 	PRChecks *bool `mapstructure:"pr_checks"`
+	// PRItems records one series per open PR (vcs.change.duration and
+	// vcs.change.time_to_approval) and per PR merged in the last 30 days
+	// (vcs.change.time_to_merge), with the PR's title. nil in the file; Load
+	// sets it to the top-level collection.pr_items.
+	PRItems *bool `mapstructure:"pr_items"`
+	// IssueItems pages every open issue and records one
+	// github.issue.open.duration series per issue, with the issue's title.
+	// nil in the file; Load sets it to the top-level collection.issue_items.
+	IssueItems *bool `mapstructure:"issue_items"`
 	// DependabotAlerts makes the target read each repo's open Dependabot
 	// alerts for the github.dependabot.* gauges. nil in the file; Load sets
 	// it to the top-level collection.dependabot_alerts.
@@ -230,6 +244,17 @@ func (t Target) PRMergedBy() bool {
 // PRChecks returns Collection.PRChecks, or false when unset. Load always sets it.
 func (t Target) PRChecks() bool {
 	return t.Collection.PRChecks != nil && *t.Collection.PRChecks
+}
+
+// PRItems returns Collection.PRItems, or false when unset. Load always sets it.
+func (t Target) PRItems() bool {
+	return t.Collection.PRItems != nil && *t.Collection.PRItems
+}
+
+// IssueItems returns Collection.IssueItems, or false when unset. Load always
+// sets it.
+func (t Target) IssueItems() bool {
+	return t.Collection.IssueItems != nil && *t.Collection.IssueItems
 }
 
 // DependabotAlerts returns Collection.DependabotAlerts, or false when unset.
@@ -356,6 +381,8 @@ func Load(path string) (*Config, error) {
 	v.SetDefault("collection.pr_author", false)
 	v.SetDefault("collection.pr_merged_by", false)
 	v.SetDefault("collection.pr_checks", false)
+	v.SetDefault("collection.pr_items", false)
+	v.SetDefault("collection.issue_items", false)
 	v.SetDefault("collection.dependabot_alerts", false)
 	v.SetDefault("collection.repo_metadata", false)
 	v.SetDefault("collection.milestones", false)
@@ -425,6 +452,14 @@ func Load(path string) (*Config, error) {
 		if cfg.Targets[i].Collection.PRChecks == nil {
 			b := cfg.Collection.PRChecks
 			cfg.Targets[i].Collection.PRChecks = &b
+		}
+		if cfg.Targets[i].Collection.PRItems == nil {
+			b := cfg.Collection.PRItems
+			cfg.Targets[i].Collection.PRItems = &b
+		}
+		if cfg.Targets[i].Collection.IssueItems == nil {
+			b := cfg.Collection.IssueItems
+			cfg.Targets[i].Collection.IssueItems = &b
 		}
 		if cfg.Targets[i].Collection.DependabotAlerts == nil {
 			b := cfg.Collection.DependabotAlerts
