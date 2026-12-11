@@ -135,6 +135,7 @@ type mockGitHub struct {
 	fixtureIss    map[string][]gqlIssue
 	fixtureAlerts map[string]gqlAlertRepo
 	fixtureRepos  map[string]gqlRepoMetadata
+	fixtureMiles  map[string]gqlMilestoneRepo
 
 	mu           sync.Mutex
 	nextNumber   int
@@ -154,6 +155,7 @@ func newMockGitHub(t *testing.T) *mockGitHub {
 		fixtureIss:        fixtureIssues(now),
 		fixtureAlerts:     fixtureAlerts(now),
 		fixtureRepos:      fixtureRepoMetadata(),
+		fixtureMiles:      fixtureMilestones(now),
 		eventPRs:          make(map[string][]gqlPR),
 		nextNumber:        1000,
 		InstallationToken: "ghs_e2e",
@@ -399,6 +401,10 @@ func (m *mockGitHub) batch(w http.ResponseWriter, body []byte) bool {
 			data[alias] = m.alerts(fullName, cursor)
 		case strings.Contains(req.Query, "stargazerCount"):
 			data[alias] = m.fixtureRepos[fullName]
+		case strings.Contains(req.Query, "query MilestoneOpenBatch("):
+			data[alias] = m.fixtureMiles[fullName].open()
+		case strings.Contains(req.Query, "query MilestoneClosedBatch("):
+			data[alias] = m.fixtureMiles[fullName].closed()
 		default:
 			return false
 		}
@@ -582,6 +588,76 @@ func fixtureRepoMetadata() map[string]gqlRepoMetadata {
 		e2eOrg + "/repo-b": {
 			StargazerCount: 1, ForkCount: 0, Watchers: gqlTotal{1}, DiskUsage: 512, Visibility: "PRIVATE", IsTemplate: true,
 			Languages: gqlLanguageEdges{Edges: []gqlLanguageEdge{{Size: 1200, Node: gqlName{Name: "TypeScript"}}}},
+		},
+	}
+}
+
+// gqlMilestone is a fixture milestone as the milestone queries' selection
+// returns it.
+type gqlMilestone struct {
+	Number       int      `json:"number"`
+	Title        string   `json:"title"`
+	DueOn        *string  `json:"dueOn"`
+	ClosedAt     *string  `json:"closedAt"`
+	UpdatedAt    string   `json:"updatedAt"`
+	OpenIssues   gqlTotal `json:"openIssues"`
+	ClosedIssues gqlTotal `json:"closedIssues"`
+	OpenPRs      gqlTotal `json:"openPRs"`
+	MergedPRs    gqlTotal `json:"mergedPRs"`
+	ClosedPRs    gqlTotal `json:"closedPRs"`
+}
+
+// gqlMilestoneRepo is the open and the recently closed milestones of a repo.
+type gqlMilestoneRepo struct {
+	Open, Closed []gqlMilestone
+}
+
+func (r gqlMilestoneRepo) page(nodes []gqlMilestone) map[string]any {
+	if nodes == nil {
+		nodes = []gqlMilestone{}
+	}
+	return map[string]any{"milestones": map[string]any{
+		"nodes":    nodes,
+		"pageInfo": map[string]any{"hasNextPage": false, "endCursor": ""},
+	}}
+}
+
+// open is the open read: the open milestones, and the update time of the
+// most recently updated closed one, which makes the collector read them.
+func (r gqlMilestoneRepo) open() map[string]any {
+	out := r.page(r.Open)
+	latest := []map[string]string{}
+	if len(r.Closed) > 0 {
+		latest = append(latest, map[string]string{"updatedAt": r.Closed[0].UpdatedAt})
+	}
+	out["latestClosed"] = map[string]any{"nodes": latest}
+	return out
+}
+
+func (r gqlMilestoneRepo) closed() map[string]any { return r.page(r.Closed) }
+
+// fixtureMilestones are the milestones per repo: repo-a has an open milestone
+// due in the future, one past due with open items, one without a due date,
+// and one closed 5 days ago; repo-b has none.
+func fixtureMilestones(now time.Time) map[string]gqlMilestoneRepo {
+	ts := func(d time.Duration) *string {
+		s := now.Add(d).UTC().Format(time.RFC3339)
+		return &s
+	}
+	day := 24 * time.Hour
+	return map[string]gqlMilestoneRepo{
+		e2eOrg + "/repo-a": {
+			Open: []gqlMilestone{
+				{Number: 3, Title: "v1.1", DueOn: ts(14 * day), UpdatedAt: *ts(-day),
+					OpenIssues: gqlTotal{4}, ClosedIssues: gqlTotal{10}, OpenPRs: gqlTotal{2}, MergedPRs: gqlTotal{7}, ClosedPRs: gqlTotal{1}},
+				{Number: 2, Title: "v1.0-late", DueOn: ts(-10 * day), UpdatedAt: *ts(-2 * day),
+					OpenIssues: gqlTotal{3}, ClosedIssues: gqlTotal{5}, MergedPRs: gqlTotal{2}},
+				{Number: 4, Title: "backlog", UpdatedAt: *ts(-3 * day), OpenIssues: gqlTotal{8}},
+			},
+			Closed: []gqlMilestone{
+				{Number: 1, Title: "v0.9", DueOn: ts(-6 * day), ClosedAt: ts(-5 * day), UpdatedAt: *ts(-5 * day),
+					ClosedIssues: gqlTotal{12}, MergedPRs: gqlTotal{9}},
+			},
 		},
 	}
 }
