@@ -39,6 +39,10 @@
     }
   },
   "properties": {
+    "global": {
+      "type": "object",
+      "description": "Values shared by a parent chart; Helm injects them into every subchart."
+    },
     "image": {
       "type": "object",
       "additionalProperties": false,
