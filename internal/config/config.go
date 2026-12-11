@@ -64,10 +64,19 @@ type Signal struct {
 type Export struct {
 	// Interval is the period of the OTLP push, independent of
 	// CollectionInterval: every push re-sends the latest values. Default 60s.
-	Interval   time.Duration `mapstructure:"interval"`
-	OTLP       OTLP          `mapstructure:"otlp"`
-	Prometheus Prometheus    `mapstructure:"prometheus"`
+	Interval time.Duration `mapstructure:"interval"`
+	// CardinalityLimit is the most attribute sets, counted across all
+	// targets, that each instrument keeps in a collection; the SDK folds the
+	// rest into one series with otel.metric.overflow="true". Defaults to
+	// DefaultCardinalityLimit, the SDK default.
+	CardinalityLimit int        `mapstructure:"cardinality_limit"`
+	OTLP             OTLP       `mapstructure:"otlp"`
+	Prometheus       Prometheus `mapstructure:"prometheus"`
 }
+
+// DefaultCardinalityLimit is the OTel SDK's default limit of attribute sets
+// per instrument.
+const DefaultCardinalityLimit = 2000
 
 // OTLP holds the OTLP push settings. Endpoint is required.
 type OTLP struct {
@@ -387,6 +396,7 @@ func Load(path string) (*Config, error) {
 	v.SetDefault("collection.repo_metadata", false)
 	v.SetDefault("collection.milestones", false)
 	v.SetDefault("export.interval", "60s")
+	v.SetDefault("export.cardinality_limit", DefaultCardinalityLimit)
 	v.SetDefault("export.otlp.protocol", "http")
 	v.SetDefault("export.prometheus.listen_address", ":9090")
 	v.SetDefault("health.listen_address", ":10062")
@@ -671,6 +681,9 @@ func validateExport(cfg *Config) error {
 	}
 	if cfg.Export.Interval <= 0 {
 		return fmt.Errorf("export.interval must be positive, got %s", cfg.Export.Interval)
+	}
+	if cfg.Export.CardinalityLimit < 1 {
+		return fmt.Errorf("export.cardinality_limit must be at least 1, got %d", cfg.Export.CardinalityLimit)
 	}
 	return nil
 }

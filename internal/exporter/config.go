@@ -37,6 +37,11 @@ type Config struct {
 	// Defaults to 60 seconds.
 	ExportInterval time.Duration
 
+	// CardinalityLimit is the most attribute sets each instrument keeps in a
+	// collection; the SDK folds the rest into one otel.metric.overflow series.
+	// Defaults to 2000, the SDK default.
+	CardinalityLimit int
+
 	// PrometheusEnabled enables the optional /metrics Prometheus bridge.
 	PrometheusEnabled bool
 
@@ -57,12 +62,19 @@ type Config struct {
 	Target string
 }
 
+// defaultCardinalityLimit is the SDK's default limit of attribute sets per
+// instrument; it is stated here so the default is not an implicit SDK value.
+const defaultCardinalityLimit = 2000
+
 func (c *Config) defaults() {
 	if c.Protocol == "" {
 		c.Protocol = ProtocolHTTP
 	}
 	if c.ExportInterval == 0 {
 		c.ExportInterval = time.Minute
+	}
+	if c.CardinalityLimit <= 0 {
+		c.CardinalityLimit = defaultCardinalityLimit
 	}
 	if c.PrometheusAddr == "" {
 		c.PrometheusAddr = ":9090"
