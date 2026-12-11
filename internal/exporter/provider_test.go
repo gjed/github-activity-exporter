@@ -6,7 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	otelmetric "go.opentelemetry.io/otel/metric"
 
 	"github.com/gjed/github-activity-exporter/internal/exporter"
 )
@@ -139,4 +142,69 @@ func TestSelfMetrics_RecordScrapeDuration(t *testing.T) {
 	sm.RecordScrapeDuration(context.Background(), "test-org/test-repo", time.Now().Add(-100*time.Millisecond))
 	sm.RecordAPIError(context.Background(), "test-org/test-repo", "graphql")
 	sm.RecordOTLPError(context.Background(), "test-org/test-repo")
+}
+
+// An instrument keeps CardinalityLimit attribute sets and folds the rest into
+// one otel.metric.overflow series; a higher limit keeps them all.
+func TestNew_CardinalityLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		limit        int
+		wantOverflow bool
+	}{
+		{"default limit holds 5 sets", 0, false},
+		{"limit 3 overflows 5 sets", 3, true},
+		{"limit 6 holds 5 sets", 6, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, err := exporter.New(context.Background(), exporter.Config{
+				OTLPEndpoint:      "http://localhost:14318",
+				ExportInterval:    10 * time.Minute,
+				PrometheusEnabled: true,
+				PrometheusAddr:    "127.0.0.1:0",
+				CardinalityLimit:  tc.limit,
+			}, nil)
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			t.Cleanup(func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				_ = p.Shutdown(ctx)
+			})
+
+			c, err := p.Meter().Int64Counter("test.items")
+			if err != nil {
+				t.Fatalf("Int64Counter: %v", err)
+			}
+			for i := range 5 {
+				c.Add(context.Background(), 1, otelmetric.WithAttributes(attribute.Int("item", i)))
+			}
+
+			families, err := p.PrometheusRegisterer().(prometheus.Gatherer).Gather()
+			if err != nil {
+				t.Fatalf("Gather: %v", err)
+			}
+			var series, overflow int
+			for _, f := range families {
+				if f.GetName() != "test.items" {
+					continue
+				}
+				for _, m := range f.GetMetric() {
+					series++
+					for _, l := range m.GetLabel() {
+						if l.GetName() == "otel.metric.overflow" {
+							overflow++
+						}
+					}
+				}
+			}
+			if (overflow > 0) != tc.wantOverflow {
+				t.Errorf("overflow series = %d, want present %v (series = %d)", overflow, tc.wantOverflow, series)
+			}
+			if tc.limit == 3 && series != 3 {
+				t.Errorf("series = %d, want 3 (2 sets and the overflow series)", series)
+			}
+		})
+	}
 }

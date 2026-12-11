@@ -96,6 +96,7 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger) (*Provider, error
 	opts := []metric.Option{
 		metric.WithResource(res),
 		metric.WithReader(periodicReader),
+		metric.WithCardinalityLimit(cfg.CardinalityLimit),
 	}
 
 	// ── Secondary (opt-in): Prometheus bridge + ManualReader ─────────────────

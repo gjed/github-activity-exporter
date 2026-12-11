@@ -99,6 +99,7 @@ func main() {
 		Headers:           cfg.Export.OTLP.Headers,
 		TLSInsecure:       cfg.Export.OTLP.TLS.Insecure,
 		ExportInterval:    cfg.Export.Interval,
+		CardinalityLimit:  cfg.Export.CardinalityLimit,
 		PrometheusEnabled: cfg.Export.Prometheus.Enabled,
 		PrometheusAddr:    cfg.Export.Prometheus.ListenAddress,
 		Resource:          res,

@@ -237,6 +237,41 @@ func TestLoad(t *testing.T) {
 			errContains: "export.interval must be positive",
 		},
 		{
+			name: "export.cardinality_limit defaults to 2000",
+			file: "testdata/pat_token.yaml",
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if cfg.Export.CardinalityLimit != config.DefaultCardinalityLimit {
+					t.Errorf("export.cardinality_limit = %d, want %d", cfg.Export.CardinalityLimit, config.DefaultCardinalityLimit)
+				}
+			},
+		},
+		{
+			name:    "export.cardinality_limit from env",
+			file:    "testdata/pat_token.yaml",
+			envVars: map[string]string{"GITHUB_ACTIVITY_EXPORTER_EXPORT_CARDINALITY_LIMIT": "5000"},
+			check: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
+				if cfg.Export.CardinalityLimit != 5000 {
+					t.Errorf("export.cardinality_limit = %d, want 5000", cfg.Export.CardinalityLimit)
+				}
+			},
+		},
+		{
+			name:        "zero export.cardinality_limit is fatal",
+			file:        "testdata/pat_token.yaml",
+			envVars:     map[string]string{"GITHUB_ACTIVITY_EXPORTER_EXPORT_CARDINALITY_LIMIT": "0"},
+			wantErr:     true,
+			errContains: "export.cardinality_limit must be at least 1",
+		},
+		{
+			name:        "negative export.cardinality_limit is fatal",
+			file:        "testdata/pat_token.yaml",
+			envVars:     map[string]string{"GITHUB_ACTIVITY_EXPORTER_EXPORT_CARDINALITY_LIMIT": "-1"},
+			wantErr:     true,
+			errContains: "export.cardinality_limit must be at least 1",
+		},
+		{
 			name:    "pat token from env var",
 			file:    "testdata/pat_env.yaml",
 			envVars: map[string]string{"TEST_GITHUB_TOKEN": "ghp_from_env"},
