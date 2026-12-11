@@ -175,8 +175,10 @@ func (f *FixtureIssueClient) serve(ctx context.Context, q interface{}, vars map[
 		req.Query = "issue-list"
 	case *dashboardQuery:
 		req.Query = "dashboard"
-	case *prQuery:
-		req.Query = "pr"
+	default:
+		if _, ok := fixtureShape(q); ok {
+			req.Query = "pr"
+		}
 	}
 	if record {
 		f.mu.Lock()
@@ -227,8 +229,10 @@ func (f *FixtureIssueClient) serve(ctx context.Context, q interface{}, vars map[
 			q.Repository.Issues.Nodes = append(q.Repository.Issues.Nodes, n)
 		}
 		q.Repository.Issues.PageInfo = pageInfo{HasNextPage: next, EndCursor: end}
-	case *prQuery:
-		return (&FixturePRClient{Nodes: f.PullRequests, PageSize: f.PageSize}).Query(ctx, q, vars)
+	default:
+		if _, ok := fixtureShape(q); ok {
+			return (&FixturePRClient{Nodes: f.PullRequests, PageSize: f.PageSize}).Query(ctx, q, vars)
+		}
 	}
 	return nil
 }

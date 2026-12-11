@@ -38,6 +38,11 @@ type ExportedPRNode struct {
 	// ChecksState is the state of the head commit's status check rollup, e.g.
 	// "SUCCESS"; empty means no rollup. Served only to the checks query.
 	ChecksState string
+	// Title is served only to the queries that ask for it (collection.pr_items).
+	Title string
+	// ApprovedAt is the submission time of the first approving review; nil
+	// means none. Served only to the open scan query that asks for it.
+	ApprovedAt *time.Time
 }
 
 // FixturePRClient is a GraphQLClient stub serving Nodes like the GitHub
@@ -73,6 +78,9 @@ type FixtureRequest struct {
 	// Checks is true for the checks query, which also reads mergeable and
 	// the status check rollup.
 	Checks bool
+	// Items is true for the queries of collection.pr_items, which also read
+	// the title and, in the open scan, the first approving review.
+	Items bool
 	// First is the page size the query asks for.
 	First int
 	// Cursor is the query's $cursor, empty for the first page.
@@ -102,15 +110,73 @@ func (f *FixturePRClient) RequestCount(orderBy string) int {
 	return n
 }
 
-// Query fills q (a *prQuery) with one page of matching fixture nodes.
+// fixtureShape returns the shape of q, a PR query, and false for any other
+// query.
+func fixtureShape(q interface{}) (prShape, bool) {
+	switch q.(type) {
+	case *prQuery[prNode]:
+		return shapePlain, true
+	case *prHeavyQuery[prChecksNode]:
+		return shapeChecks, true
+	case *prQuery[prItemsNode]:
+		return shapeItems, true
+	case *prHeavyQuery[prScanNode]:
+		return shapeChecksItems, true
+	case *prQuery[prTitleNode]:
+		return shapeTitle, true
+	}
+	return 0, false
+}
+
+// fillQuery sets the repository url and one page of nodes on q, a PR query.
+func fillQuery(q interface{}, url string, nodes []prScanNode, hasNext bool, end githubv4.String) {
+	switch q := q.(type) {
+	case *prQuery[prNode]:
+		q.Repository.URL = url
+		fillConn(&q.Repository.PullRequests, nodes, func(n prScanNode) prNode { return n.prNode }, hasNext, end)
+	case *prHeavyQuery[prChecksNode]:
+		q.Repository.URL = url
+		fillConn(&q.Repository.PullRequests, nodes, func(n prScanNode) prChecksNode {
+			return prChecksNode{prNode: n.prNode, prChecksFields: n.prChecksFields}
+		}, hasNext, end)
+	case *prQuery[prItemsNode]:
+		q.Repository.URL = url
+		fillConn(&q.Repository.PullRequests, nodes, func(n prScanNode) prItemsNode {
+			return prItemsNode{prNode: n.prNode, prTitleField: n.prTitleField, prApprovalField: n.prApprovalField}
+		}, hasNext, end)
+	case *prHeavyQuery[prScanNode]:
+		q.Repository.URL = url
+		fillConn(&q.Repository.PullRequests, nodes, func(n prScanNode) prScanNode { return n }, hasNext, end)
+	case *prQuery[prTitleNode]:
+		q.Repository.URL = url
+		fillConn(&q.Repository.PullRequests, nodes, func(n prScanNode) prTitleNode {
+			return prTitleNode{prNode: n.prNode, prTitleField: n.prTitleField}
+		}, hasNext, end)
+	}
+}
+
+func fillConn[N any](c *prConn[N], nodes []prScanNode, from func(prScanNode) N, hasNext bool, end githubv4.String) {
+	c.Nodes = make([]N, len(nodes))
+	for i, n := range nodes {
+		c.Nodes[i] = from(n)
+	}
+	c.PageInfo = pageInfo{HasNextPage: hasNext, EndCursor: end}
+}
+
+// Query fills q, a PR query of any shape, with one page of matching fixture
+// nodes.
 func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[string]interface{}) error {
-	pq, plain := q.(*prQuery)
-	cq, checks := q.(*prChecksQuery)
-	if !plain && !checks {
+	shape, ok := fixtureShape(q)
+	if !ok {
 		return nil
 	}
 
-	req := FixtureRequest{Checks: checks, First: prPageSize}
+	checks := shape == shapeChecks || shape == shapeChecksItems
+	req := FixtureRequest{
+		Checks: checks,
+		Items:  shape == shapeItems || shape == shapeChecksItems || shape == shapeTitle,
+		First:  prPageSize,
+	}
 	if checks {
 		req.First = prChecksPageSize
 	}
@@ -145,7 +211,7 @@ func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[strin
 		return errFixtureEventScan
 	}
 
-	var matched []prChecksNode
+	var matched []prScanNode
 	for _, n := range f.Nodes {
 		if len(req.States) > 0 && !containsFold(req.States, n.State) {
 			continue
@@ -153,7 +219,7 @@ func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[strin
 		if len(req.Labels) > 0 && !anyFold(req.Labels, n.Labels) {
 			continue
 		}
-		matched = append(matched, toPRChecksNode(n))
+		matched = append(matched, toScanNode(n))
 	}
 
 	sort.SliceStable(matched, func(i, j int) bool {
@@ -192,19 +258,7 @@ func (f *FixturePRClient) Query(_ context.Context, q interface{}, vars map[strin
 	owner, _ := vars["owner"].(githubv4.String)
 	name, _ := vars["name"].(githubv4.String)
 	repoURL := webURL + "/" + string(owner) + "/" + string(name)
-	if checks {
-		cq.Repository.URL = repoURL
-		cq.Repository.PullRequests.Nodes = matched[offset:end]
-		cq.Repository.PullRequests.PageInfo.HasNextPage = hasNext
-		cq.Repository.PullRequests.PageInfo.EndCursor = endCursor
-		return nil
-	}
-	pq.Repository.URL = repoURL
-	for _, n := range matched[offset:end] {
-		pq.Repository.PullRequests.Nodes = append(pq.Repository.PullRequests.Nodes, n.prNode)
-	}
-	pq.Repository.PullRequests.PageInfo.HasNextPage = hasNext
-	pq.Repository.PullRequests.PageInfo.EndCursor = endCursor
+	fillQuery(q, repoURL, matched[offset:end], hasNext, endCursor)
 	return nil
 }
 
@@ -214,8 +268,14 @@ func (e fixtureError) Error() string { return string(e) }
 
 const errFixtureEventScan = fixtureError("fixture: event scan failed")
 
-func toPRChecksNode(n ExportedPRNode) prChecksNode {
-	node := prChecksNode{prNode: toPRNode(n), Mergeable: n.Mergeable}
+// toScanNode returns the fields of every shape; fillQuery keeps those the
+// query asks for.
+func toScanNode(n ExportedPRNode) prScanNode {
+	node := prScanNode{prNode: toPRNode(n), prChecksFields: prChecksFields{Mergeable: n.Mergeable}}
+	node.Title = n.Title
+	if n.ApprovedAt != nil {
+		node.Approved.Nodes = append(node.Approved.Nodes, struct{ SubmittedAt time.Time }{*n.ApprovedAt})
+	}
 	if n.ChecksState != "" {
 		node.Commits.Nodes = append(node.Commits.Nodes, struct {
 			Commit struct {
