@@ -39,6 +39,8 @@ type collectorOptions struct {
 	batchSize int
 	limiter   *Limiter
 	tracer    trace.Tracer
+	// issueItems is WithIssueItems.
+	issueItems bool
 }
 
 // WithGraphQLBatchSize sets the number of repos per batched GraphQL query.
@@ -58,6 +60,13 @@ func WithLimiter(l *Limiter) Option {
 // listing, as a span under the context passed to Collect. Default: no spans.
 func WithTracer(t trace.Tracer) Option {
 	return func(o *collectorOptions) { o.tracer = t }
+}
+
+// WithIssueItems makes the issue collector page every open issue and record
+// github.issue.open.duration for each. The Dependency Dashboard collector
+// ignores it.
+func WithIssueItems() Option {
+	return func(o *collectorOptions) { o.issueItems = true }
 }
 
 // applyOptions applies opts to the defaults.

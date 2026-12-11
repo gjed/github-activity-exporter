@@ -338,15 +338,15 @@ func buildTargetRunner(
 		return nil, fmt.Errorf("build PR collector: %w", err)
 	}
 
-	issColl, err := collector.NewIssueCollector(
-		ghc,
-		t.Filters.Issues,
-		otelMeter,
-		logger,
+	issueOpts := []collector.Option{
 		collector.WithGraphQLBatchSize(t.BatchSize()),
 		collector.WithLimiter(limiter),
 		collector.WithTracer(tracing.tracer),
-	)
+	}
+	if t.IssueItems() {
+		issueOpts = append(issueOpts, collector.WithIssueItems())
+	}
+	issColl, err := collector.NewIssueCollector(ghc, t.Filters.Issues, otelMeter, logger, issueOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("build issue collector: %w", err)
 	}

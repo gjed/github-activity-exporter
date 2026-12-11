@@ -71,6 +71,24 @@ type issueListQuery struct {
 	} `graphql:"repository(owner: $owner, name: $name)"`
 }
 
+// issueItemsQuery pages a repo's open issues for github.issue.open.duration.
+// URL is the repository's web URL on its own host, for
+// vcs.repository.url.full. It names no variable but owner, name and cursor:
+// githubv4 declares every variable it is given.
+type issueItemsQuery struct {
+	Repository struct {
+		URL    string
+		Issues struct {
+			Nodes []struct {
+				Number    int
+				Title     string
+				CreatedAt time.Time
+			}
+			PageInfo pageInfo
+		} `graphql:"issues(first: 100, states: OPEN, after: $cursor)"`
+	} `graphql:"repository(owner: $owner, name: $name)"`
+}
+
 // pageInfo is the GraphQL connection paging state.
 type pageInfo struct {
 	HasNextPage bool
@@ -93,12 +111,17 @@ type IssueCollector struct {
 	// listIssues is set when title patterns are configured: counts then
 	// depend on titles, so the issues are paged instead of counted.
 	listIssues bool
+	// issueItems is WithIssueItems: every open issue is paged for
+	// github.issue.open.duration.
+	issueItems bool
 
 	// OTel instruments.
 	// issueCount matches the registry instrument (updowncounter) via its
 	// observable variant so we can report a full snapshot each cycle.
 	issueCount metric.Int64ObservableUpDownCounter
 	issueAge   metric.Float64ObservableGauge
+	// openDuration is nil unless issueItems.
+	openDuration metric.Float64ObservableGauge
 }
 
 // issueStats aggregates per-repo issue data for observable gauge callbacks.
@@ -109,6 +132,20 @@ type issueStats struct {
 	countByLabel map[string]int64
 	// oldestOpenAge is the age in seconds of the oldest open issue, or 0 if none.
 	oldestOpenAge float64
+	// repoURL is the repository's web URL, read with the items; empty
+	// unless issueItems.
+	repoURL string
+	// items holds the open issues that pass the filters; empty unless
+	// issueItems.
+	items []issueItem
+}
+
+// issueItem is an open issue for github.issue.open.duration.
+type issueItem struct {
+	number int
+	title  string
+	// open is the seconds from creation to the read.
+	open float64
 }
 
 // IssueCollectResult holds the per-repo stats after a Collect call.
@@ -154,6 +191,7 @@ func NewIssueCollector(
 		tracer:     o.tracer,
 		states:     issueStates(filterCfg.States),
 		listIssues: len(filterCfg.ExcludeTitleRegexps) > 0,
+		issueItems: o.issueItems,
 	}
 
 	var err error
@@ -174,36 +212,33 @@ func NewIssueCollector(
 		return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubIssueAge, err)
 	}
 
+	if c.issueItems {
+		c.openDuration, err = meter.Float64ObservableGauge(semconv.MetricGitHubIssueOpenDuration,
+			metric.WithDescription("Time an issue has been open, one series per open issue."),
+			metric.WithUnit("s"),
+		)
+		if err != nil {
+			return nil, fmt.Errorf("register %s: %w", semconv.MetricGitHubIssueOpenDuration, err)
+		}
+	}
+
 	return c, nil
 }
 
 // Collect fetches issues for all repos and returns an IssueCollection.
 // Issue counts are read graphql_batch_size repos per request; the title
-// filter listing pages each repo on its own.
+// filter listing pages each repo on its own. With WithIssueItems each repo's
+// open issues are then paged too, 100 per request.
 func (c *IssueCollector) Collect(ctx context.Context, target string, repos []discovery.Repo) (*IssueCollection, error) {
-	coll := &IssueCollection{}
-	// ctx is the context of the span of the unit repo was collected in.
-	add := func(ctx context.Context, repo discovery.Repo, stats issueStats, err error) {
-		if err != nil {
-			c.logger.ErrorContext(ctx, "issue collection failed for repo",
-				semconv.AttrExporterTarget, target,
-				semconv.AttrVCSOwnerName, repo.Owner,
-				semconv.AttrVCSRepositoryName, repo.Name,
-				"err", err,
-			)
-			coll.failed = append(coll.failed, repo.FullName)
-			if coll.errType == "" {
-				coll.errType = ghclient.ErrorType(err)
-			}
-			return
-		}
-		coll.results = append(coll.results, IssueCollectResult{
-			target: target,
-			org:    repo.Owner,
-			repo:   repo.Name,
-			stats:  stats,
-		})
+	// unit is one repo's outcome; ctx is the context of the span of the unit
+	// the repo was collected in.
+	type unit struct {
+		repo  discovery.Repo
+		stats issueStats
+		err   error
+		ctx   context.Context
 	}
+	var units []unit
 
 	if c.listIssues || (c.states != nil && len(*c.states) == 0) {
 		// One repo per unit; results are merged in repo order.
@@ -221,18 +256,95 @@ func (c *IssueCollector) Collect(ctx context.Context, target string, repos []dis
 			endRepo(span, errs[i])
 		})
 		for i, repo := range repos {
-			add(ctxs[i], repo, stats[i], errs[i])
+			units = append(units, unit{repo, stats[i], errs[i], ctxs[i]})
 		}
-		return coll, nil
+	} else {
+		bs, stats, errs, ctxs := eachBatch(ctx, c.limiter, c.tracer, repos, c.batchSize, c.countBatch)
+		for i, batch := range bs {
+			for j, repo := range batch {
+				units = append(units, unit{repo, stats[i][j], errs[i][j], ctxs[i]})
+			}
+		}
 	}
 
-	bs, stats, errs, ctxs := eachBatch(ctx, c.limiter, c.tracer, repos, c.batchSize, c.countBatch)
-	for i, batch := range bs {
-		for j, repo := range batch {
-			add(ctxs[i], repo, stats[i][j], errs[i][j])
+	if c.issueItems {
+		c.limiter.each(ctx, len(units), func(i int) {
+			u := &units[i]
+			if u.err != nil {
+				return
+			}
+			rctx, span := startRepo(ctx, c.tracer, u.repo)
+			u.err = c.listItems(rctx, u.repo, &u.stats)
+			endRepo(span, u.err)
+			if u.err != nil {
+				u.ctx = rctx
+			}
+		})
+	}
+
+	coll := &IssueCollection{}
+	for _, u := range units {
+		if u.err != nil {
+			c.logger.ErrorContext(u.ctx, "issue collection failed for repo",
+				semconv.AttrExporterTarget, target,
+				semconv.AttrVCSOwnerName, u.repo.Owner,
+				semconv.AttrVCSRepositoryName, u.repo.Name,
+				"err", u.err,
+			)
+			coll.failed = append(coll.failed, u.repo.FullName)
+			if coll.errType == "" {
+				coll.errType = ghclient.ErrorType(u.err)
+			}
+			continue
 		}
+		coll.results = append(coll.results, IssueCollectResult{
+			target: target,
+			org:    u.repo.Owner,
+			repo:   u.repo.Name,
+			stats:  u.stats,
+		})
 	}
 	return coll, nil
+}
+
+// listItems pages the repo's open issues and records those passing the issue
+// filters in stats.items, none when filters.issues.states leaves out open.
+// It reads only fields set at construction, so repos can run concurrently.
+func (c *IssueCollector) listItems(ctx context.Context, repo discovery.Repo, stats *issueStats) error {
+	if !c.stateAllowed(githubv4.IssueStateOpen) {
+		return nil
+	}
+	scanTime := time.Now()
+	var cursor *githubv4.String
+	for {
+		var q issueItemsQuery
+		vars := map[string]interface{}{
+			"owner":  githubv4.String(repo.Owner),
+			"name":   githubv4.String(repo.Name),
+			"cursor": cursor,
+		}
+		if err := c.gql.Query(ctx, &q, vars); err != nil {
+			return fmt.Errorf("graphql issue items query for %s: %w", repo.FullName, err)
+		}
+		if stats.repoURL == "" {
+			stats.repoURL = q.Repository.URL
+		}
+		for _, iss := range q.Repository.Issues.Nodes {
+			if !c.filter.Match(filter.Issue{State: "open", Title: iss.Title}) {
+				continue
+			}
+			stats.items = append(stats.items, issueItem{
+				number: iss.Number,
+				title:  iss.Title,
+				open:   scanTime.Sub(iss.CreatedAt).Seconds(),
+			})
+		}
+		if !q.Repository.Issues.PageInfo.HasNextPage {
+			return nil
+		}
+		end := q.Repository.Issues.PageInfo.EndCursor
+		cursor = &end
+	}
 }
 
 // countBatch reads the issue counts of repos with one batched query. A repo
@@ -436,6 +548,21 @@ func (c *IssueCollector) ObservableRegistration(coll *IssueCollection) metric.Ca
 				obs.ObserveFloat64(c.issueAge, r.stats.oldestOpenAge,
 					metric.WithAttributes(base...))
 			}
+
+			// issue.open.duration: one point per open issue.
+			if c.openDuration != nil {
+				for _, it := range r.stats.items {
+					attrs := make([]attribute.KeyValue, 0, len(base)+3)
+					attrs = append(attrs, base...)
+					if r.stats.repoURL != "" {
+						attrs = append(attrs, attribute.String(semconv.AttrVCSRepositoryURLFull, r.stats.repoURL))
+					}
+					attrs = append(attrs,
+						attribute.Int(semconv.AttrGitHubIssueNumber, it.number),
+						attribute.String(semconv.AttrGitHubIssueTitle, it.title))
+					obs.ObserveFloat64(c.openDuration, it.open, metric.WithAttributes(attrs...))
+				}
+			}
 		}
 		return nil
 	}
@@ -443,5 +570,9 @@ func (c *IssueCollector) ObservableRegistration(coll *IssueCollection) metric.Ca
 
 // ObservableInstruments returns the observable instruments for batch RegisterCallback.
 func (c *IssueCollector) ObservableInstruments() []metric.Observable {
-	return []metric.Observable{c.issueCount, c.issueAge}
+	obs := []metric.Observable{c.issueCount, c.issueAge}
+	if c.openDuration != nil {
+		obs = append(obs, c.openDuration)
+	}
+	return obs
 }
