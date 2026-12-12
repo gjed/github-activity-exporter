@@ -8,7 +8,7 @@ WEAVER_IMAGE   ?= otel/weaver:v$(WEAVER_VERSION)
 # The Prometheus image tag the e2e tests run against; they read it from here
 # because Renovate ignores tests/.
 # renovate: datasource=docker depName=prom/prometheus
-PROMETHEUS_VERSION ?= v3.16.0
+PROMETHEUS_VERSION ?= v3.17.0
 
 # Prefer Docker when available, fall back to local binary.
 # Override: make generate WEAVER_USE_DOCKER=0
