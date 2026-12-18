@@ -2,7 +2,7 @@ BINARY        := github-activity-exporter
 CMD           := ./cmd/github-activity-exporter
 
 # renovate: datasource=github-releases depName=open-telemetry/weaver
-WEAVER_VERSION ?= 0.29.0
+WEAVER_VERSION ?= 0.30.0
 WEAVER_IMAGE   ?= otel/weaver:v$(WEAVER_VERSION)
 
 # The Prometheus image tag the e2e tests run against; they read it from here
