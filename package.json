@@ -5,7 +5,7 @@
   "description": "CI tooling for github-activity-exporter release automation",
   "packageManager": "pnpm@12.30.1",
   "devDependencies": {
-    "@semantic-release/commit-analyzer": "^13.0.0",
+    "@semantic-release/commit-analyzer": "^14.0.0",
     "@semantic-release/github": "^12.0.0",
     "@semantic-release/release-notes-generator": "^15.0.0",
     "conventional-changelog-conventionalcommits": "^9.3.1",
