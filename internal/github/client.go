@@ -227,7 +227,7 @@ func NewClient(auth Authenticator, opts ...ClientOption) (*Client, error) {
 
 	// Use WithURLs, not WithEnterpriseURLs: the latter would append api/v3/
 	// to any URL not already ending in it.
-	rest, err := github.NewClient(github.WithHTTPClient(httpClient), github.WithURLs(&c.baseURL, nil))
+	rest, err := github.NewClient(github.WithTransport(oauthTransport), github.WithURLs(&c.baseURL, nil))
 	if err != nil {
 		return nil, fmt.Errorf("creating REST client for %q: %w", c.baseURL, err)
 	}
